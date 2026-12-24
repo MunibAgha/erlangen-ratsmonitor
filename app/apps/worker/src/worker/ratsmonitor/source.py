@@ -104,6 +104,7 @@ _PLANNING_TERMS = {
 }
 _ALLOWED_PATHS = {
     "/info.asp",
+    "/si0040.asp",
     "/si0057.asp",
     "/to0040.php",
     "/vo0050.asp",
@@ -377,6 +378,30 @@ def validate_summary_sources(
                     f"Ein Punkt ohne belegbare Quelle wurde entfernt: „{point.title}“."
                 )
         setattr(cleaned, field_name, valid_points)
+
+    valid_locations = []
+    for point in cleaned.map_locations:
+        point.source_urls = list(
+            dict.fromkeys(url for url in point.source_urls if url in allowed)
+        )
+        if not point.source_urls:
+            street = _space(point.street).casefold()
+            point.source_urls = [
+                document.url
+                for document in documents
+                if street and street in document.text.casefold()
+            ][:3]
+            if point.source_urls:
+                warnings.append(
+                    f"Die Quelle für „{point.title}“ wurde über den im Dokument belegten Straßennamen zugeordnet."
+                )
+        if point.source_urls:
+            valid_locations.append(point)
+        else:
+            warnings.append(
+                f"Ein Kartenort ohne belegbare Quelle wurde entfernt: „{point.title}“."
+            )
+    cleaned.map_locations = valid_locations
     return cleaned, warnings
 
 

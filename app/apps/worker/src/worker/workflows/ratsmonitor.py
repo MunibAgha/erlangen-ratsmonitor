@@ -3,11 +3,16 @@ from datetime import timedelta
 import mistralai.workflows as workflows
 
 with workflows.workflow.unsafe.imports_passed_through():
-    from worker.ratsmonitor.activities import import_documents, summarize_documents
+    from worker.ratsmonitor.activities import (
+        geocode_map_locations,
+        import_documents,
+        summarize_documents,
+    )
     from worker.ratsmonitor.models import (
         INPUT_TOKEN_BUDGET,
         OUTPUT_TOKEN_BUDGET,
         WORKFLOW_NAME,
+        GeocodeInput,
         ReportRequest,
         ReportResult,
         SummarizeInput,
@@ -19,7 +24,7 @@ with workflows.workflow.unsafe.imports_passed_through():
 @workflows.workflow.define(
     name=WORKFLOW_NAME,
     on_behalf_of=True,
-    execution_timeout=timedelta(minutes=20),
+    execution_timeout=timedelta(minutes=30),
 )
 class RatsmonitorWorkflow:
     @workflows.workflow.entrypoint
@@ -32,11 +37,15 @@ class RatsmonitorWorkflow:
                 warnings=imported.warnings,
             )
         )
+        geocoded = await geocode_map_locations(
+            GeocodeInput(locations=summarized.summary.map_locations)
+        )
         return ReportResult(
             request_url=request.url,
             title=imported.title,
             summary=summarized.summary,
             sources=[source_metadata(document) for document in imported.documents],
+            map_locations=geocoded.locations,
             usage=TokenUsage(
                 input_tokens=summarized.input_tokens,
                 output_tokens=summarized.output_tokens,
@@ -44,6 +53,6 @@ class RatsmonitorWorkflow:
                 output_budget=OUTPUT_TOKEN_BUDGET,
                 tokens_estimated=summarized.tokens_estimated,
             ),
-            warnings=summarized.warnings,
+            warnings=[*summarized.warnings, *geocoded.warnings],
             omitted_documents=imported.omitted_documents,
         )

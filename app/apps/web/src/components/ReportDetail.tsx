@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { KeyPoint, ReportResponse } from "@/api/generated";
+import { ErlangenMap } from "@/components/ErlangenMap";
 
 const numberFormat = new Intl.NumberFormat("de-DE");
 
@@ -178,6 +179,10 @@ export const ReportDetail = ({ report }: { report: ReportResponse }) => {
             Keine stadtplanerisch relevanten Punkte in den verarbeiteten Dokumenten gefunden.
           </Empty>
         )}
+      </Section>
+
+      <Section title="Karte: Straßen und Orte">
+        <ErlangenMap locations={result.map_locations ?? []} />
       </Section>
 
       <Section title="Kernaussagen">

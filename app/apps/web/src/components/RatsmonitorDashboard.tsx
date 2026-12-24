@@ -8,6 +8,7 @@ import {
 } from "@/api/generated";
 import type { ReportResponse } from "@/api/generated";
 import { unwrap } from "@/api/unwrap";
+import { CouncilCalendar } from "@/components/CouncilCalendar";
 import { ReportDetail } from "@/components/ReportDetail";
 
 const dateFormat = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" });
@@ -110,14 +111,19 @@ export const RatsmonitorDashboard = () => {
     }
   }, [activeStatus, queryClient]);
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const startReport = (sourceUrl: string) => {
     setLocalError(null);
-    if (!url.startsWith("https://ratsinfo.erlangen.de/")) {
+    if (!sourceUrl.startsWith("https://ratsinfo.erlangen.de/")) {
       setLocalError("Bitte einen HTTPS-Link von ratsinfo.erlangen.de verwenden.");
       return;
     }
-    createMutation.mutate(url);
+    setUrl(sourceUrl);
+    createMutation.mutate(sourceUrl);
+  };
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    startReport(url);
   };
 
   const error =
@@ -173,6 +179,10 @@ export const RatsmonitorDashboard = () => {
               Abrechnung über die anmeldende Person
             </p>
           </div>
+        </div>
+
+        <div className="mt-8">
+          <CouncilCalendar onStartReport={startReport} isStarting={createMutation.isPending} />
         </div>
 
         <div className="mt-8 grid items-start gap-8 lg:grid-cols-[360px_minmax(0,1fr)]">

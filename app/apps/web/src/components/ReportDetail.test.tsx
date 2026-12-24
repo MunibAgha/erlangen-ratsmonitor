@@ -59,6 +59,18 @@ const completedReport: ReportResponse = {
       output_budget: 50000,
       tokens_estimated: false,
     },
+    map_locations: [
+      {
+        title: "Schulstraße",
+        street: "Hedenusstraße",
+        description: "Antrag auf eine Schulstraße",
+        status: "antrag",
+        source_urls: [url],
+        latitude: 49.5975559,
+        longitude: 10.9769011,
+        geocode_status: "found",
+      },
+    ],
     warnings: ["Ein Anhang wurde gekürzt."],
   },
 };
@@ -68,6 +80,8 @@ describe("ReportDetail", () => {
     render(<ReportDetail report={completedReport} />);
     expect(screen.getByText("330.000 €")).toBeTruthy();
     expect(screen.getByText("Neues Stadtquartier")).toBeTruthy();
+    expect(screen.getByText("Karte: Straßen und Orte")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "1: Hedenusstraße, Schulstraße" })).toBeTruthy();
     expect(screen.getAllByText("Ein Anhang wurde gekürzt.").length).toBeGreaterThan(0);
     const links = screen.getAllByRole("link", { name: "Quelle 1 ↗" });
     expect(links.length).toBeGreaterThan(0);

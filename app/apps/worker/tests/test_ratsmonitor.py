@@ -10,8 +10,12 @@ from worker.ratsmonitor import activities
 from worker.ratsmonitor.models import (
     DOCUMENT_TOKEN_BUDGET,
     WORKFLOW_NAME,
+    GeocodeInput,
+    GeocodeResult,
     ImportResult,
     KeyPoint,
+    MapLocation,
+    MapLocationDraft,
     ReportRequest,
     ReportSummary,
     SourceDocument,
@@ -142,10 +146,54 @@ def test_summary_sources_are_restricted_to_imported_documents() -> None:
                 title="Erfunden", text="Text", source_urls=["https://evil.example"]
             ),
         ],
+        map_locations=[
+            MapLocationDraft(
+                title="Schulstraße",
+                street="Hedenusstraße",
+                description="Antrag auf eine Schulstraße",
+                status="antrag",
+                source_urls=[url],
+            ),
+            MapLocationDraft(
+                title="Erfunden",
+                street="Phantasiestraße",
+                description="Nicht belegt",
+                source_urls=["https://evil.example"],
+            ),
+        ],
     )
     cleaned, warnings = validate_summary_sources(summary, [document])
     assert [point.title for point in cleaned.key_points] == ["Belegt"]
-    assert len(warnings) == 1
+    assert [point.title for point in cleaned.map_locations] == ["Schulstraße"]
+    assert len(warnings) == 2
+
+
+def test_map_location_fallback_requires_the_street_in_the_source() -> None:
+    url = "https://ratsinfo.erlangen.de/si0057.asp?__ksinr=2115655"
+    document = SourceDocument(
+        id="source-1",
+        title="UVPA",
+        url=url,
+        kind="html",
+        text="Antrag auf eine Schulstraße in der Hedenusstraße",
+    )
+    summary = ReportSummary(
+        title="Bericht",
+        overview="Übersicht",
+        map_locations=[
+            MapLocationDraft(
+                title="Schulstraße",
+                street="Hedenusstraße",
+                description="Antrag auf eine Schulstraße",
+                source_urls=["https://evil.example"],
+            )
+        ],
+    )
+
+    cleaned, warnings = validate_summary_sources(summary, [document])
+
+    assert cleaned.map_locations[0].source_urls == [url]
+    assert "Straßennamen zugeordnet" in warnings[0]
 
 
 @pytest.mark.asyncio
@@ -245,9 +293,33 @@ async def fake_summarize(input: SummarizeInput) -> SummaryResult:
             title="Finanzen und Planung",
             overview="Eine Finanz- und eine Planungsentscheidung.",
             key_points=[KeyPoint(title="Belegt", text="330.000 €", source_urls=[url])],
+            map_locations=[
+                MapLocationDraft(
+                    title="Schulstraße",
+                    street="Hedenusstraße",
+                    description="Antrag auf eine Schulstraße",
+                    status="antrag",
+                    source_urls=[url],
+                )
+            ],
         ),
         input_tokens=100,
         output_tokens=50,
+    )
+
+
+@workflows.activity(name="ratsmonitor_geocode_map_locations")
+async def fake_geocode(input: GeocodeInput) -> GeocodeResult:
+    return GeocodeResult(
+        locations=[
+            MapLocation(
+                **draft.model_dump(),
+                latitude=49.5975559,
+                longitude=10.9769011,
+                geocode_status="found",
+            )
+            for draft in input.locations
+        ]
     )
 
 
@@ -257,7 +329,7 @@ async def test_workflow_runs_end_to_end_with_fake_activities(
     async with create_test_worker(
         temporal_env,
         workflows=[RatsmonitorWorkflow],
-        activities=[fake_import, fake_summarize],
+        activities=[fake_import, fake_summarize, fake_geocode],
     ):
         handle = await temporal_env.client.start_workflow(
             WORKFLOW_NAME,
@@ -271,3 +343,5 @@ async def test_workflow_runs_end_to_end_with_fake_activities(
     assert result["summary"]["title"] == "Finanzen und Planung"
     assert result["usage"]["input_tokens"] == 100
     assert result["sources"][0]["kind"] == "html"
+    assert result["map_locations"][0]["street"] == "Hedenusstraße"
+    assert result["map_locations"][0]["geocode_status"] == "found"

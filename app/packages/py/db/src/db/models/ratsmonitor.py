@@ -26,3 +26,23 @@ class ReportRow(SQLModel, table=True):
         default_factory=lambda: datetime.now(UTC),
         sa_column=Column(DateTime(timezone=True), nullable=False),
     )
+
+
+class GeocodeRow(SQLModel, table=True):
+    __tablename__ = "ratsmonitor_geocodes"
+
+    query: str = Field(primary_key=True, max_length=500)
+    status: str = Field(max_length=32, index=True)
+    latitude: float | None = Field(default=None)
+    longitude: float | None = Field(default=None)
+    display_name: str | None = Field(
+        default=None, sa_column=Column(Text, nullable=True)
+    )
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+    updated_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )

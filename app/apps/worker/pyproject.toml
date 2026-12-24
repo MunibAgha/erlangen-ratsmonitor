@@ -10,6 +10,8 @@ dependencies = [
     "pydantic>=2.14.1",
     "structlog>=25.5.0",
     "pypdf>=6.0.0",
+    "sqlalchemy>=2.0.0",
+    "db",
 ]
 
 [dependency-groups]
@@ -39,6 +41,7 @@ module-name = "worker"
 [tool.uv.sources]
 utils = { workspace = true }
 env = { workspace = true }
+db = { workspace = true }
 
 # Unlike `agent` and `mcp`, no `[tool.ty.src] exclude` for the workflows other capabilities vendor
 # into `src/worker/`: without `code-quality`, this is the only type check they get.

@@ -5,6 +5,58 @@ export type ClientOptions = {
 };
 
 /**
+ * CalendarEvent
+ */
+export type CalendarEvent = {
+    /**
+     * Date
+     */
+    date: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Location
+     */
+    location?: string | null;
+    /**
+     * Time
+     */
+    time?: string | null;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Url
+     */
+    url: string;
+};
+
+/**
+ * CalendarResponse
+ */
+export type CalendarResponse = {
+    /**
+     * Events
+     */
+    events?: Array<CalendarEvent>;
+    /**
+     * Month
+     */
+    month: number;
+    /**
+     * Source Url
+     */
+    source_url: string;
+    /**
+     * Year
+     */
+    year: number;
+};
+
+/**
  * DependencyStatus
  */
 export type DependencyStatus = {
@@ -82,6 +134,78 @@ export type KeyPoint = {
      * Text
      */
     text: string;
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
+ * MapLocation
+ */
+export type MapLocation = {
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Display Name
+     */
+    display_name?: string | null;
+    /**
+     * Geocode Note
+     */
+    geocode_note?: string | null;
+    /**
+     * Geocode Status
+     */
+    geocode_status?: 'found' | 'unresolved';
+    /**
+     * Latitude
+     */
+    latitude?: number | null;
+    /**
+     * Longitude
+     */
+    longitude?: number | null;
+    /**
+     * Source Urls
+     */
+    source_urls?: Array<string>;
+    /**
+     * Status
+     */
+    status?: 'antrag' | 'vorplanung' | 'beschluss' | 'information' | 'sonstiges';
+    /**
+     * Street
+     */
+    street: string;
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
+ * MapLocationDraft
+ */
+export type MapLocationDraft = {
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Source Urls
+     */
+    source_urls?: Array<string>;
+    /**
+     * Status
+     */
+    status?: 'antrag' | 'vorplanung' | 'beschluss' | 'information' | 'sonstiges';
+    /**
+     * Street
+     */
+    street: string;
     /**
      * Title
      */
@@ -180,6 +304,10 @@ export type ReportResponse = {
  */
 export type ReportResult = {
     /**
+     * Map Locations
+     */
+    map_locations?: Array<MapLocation>;
+    /**
      * Omitted Documents
      */
     omitted_documents?: number;
@@ -219,6 +347,10 @@ export type ReportSummary = {
      * Key Points
      */
     key_points?: Array<KeyPoint>;
+    /**
+     * Map Locations
+     */
+    map_locations?: Array<MapLocationDraft>;
     /**
      * Open Points
      */
@@ -348,6 +480,40 @@ export type HealthResponses = {
 };
 
 export type HealthResponse2 = HealthResponses[keyof HealthResponses];
+
+export type GetRatsmonitorCalendarData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Year
+         */
+        year: number;
+        /**
+         * Month
+         */
+        month: number;
+    };
+    url: '/api/v1/calendar';
+};
+
+export type GetRatsmonitorCalendarErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetRatsmonitorCalendarError = GetRatsmonitorCalendarErrors[keyof GetRatsmonitorCalendarErrors];
+
+export type GetRatsmonitorCalendarResponses = {
+    /**
+     * Successful Response
+     */
+    200: CalendarResponse;
+};
+
+export type GetRatsmonitorCalendarResponse = GetRatsmonitorCalendarResponses[keyof GetRatsmonitorCalendarResponses];
 
 export type ListRatsmonitorReportsData = {
     body?: never;

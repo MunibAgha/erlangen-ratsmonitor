@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateRatsmonitorReportData, CreateRatsmonitorReportErrors, CreateRatsmonitorReportResponses, GetRatsmonitorReportData, GetRatsmonitorReportErrors, GetRatsmonitorReportResponses, HealthData, HealthResponses, ListRatsmonitorReportsData, ListRatsmonitorReportsResponses } from './types.gen';
+import type { CreateRatsmonitorReportData, CreateRatsmonitorReportErrors, CreateRatsmonitorReportResponses, GetRatsmonitorCalendarData, GetRatsmonitorCalendarErrors, GetRatsmonitorCalendarResponses, GetRatsmonitorReportData, GetRatsmonitorReportErrors, GetRatsmonitorReportResponses, HealthData, HealthResponses, ListRatsmonitorReportsData, ListRatsmonitorReportsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -25,6 +25,11 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  * service answers. ``degraded`` when one does not; the response is 200 either way.
  */
 export const health = <ThrowOnError extends boolean = false>(options?: Options<HealthData, ThrowOnError>): RequestResult<HealthResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HealthResponses, unknown, ThrowOnError>({ url: '/api/health', ...options });
+
+/**
+ * Get Ratsmonitor Calendar
+ */
+export const getRatsmonitorCalendar = <ThrowOnError extends boolean = false>(options: Options<GetRatsmonitorCalendarData, ThrowOnError>): RequestResult<GetRatsmonitorCalendarResponses, GetRatsmonitorCalendarErrors, ThrowOnError> => (options.client ?? client).get<GetRatsmonitorCalendarResponses, GetRatsmonitorCalendarErrors, ThrowOnError>({ url: '/api/v1/calendar', ...options });
 
 /**
  * List Ratsmonitor Reports

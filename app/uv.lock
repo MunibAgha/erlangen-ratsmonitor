@@ -101,6 +101,7 @@ dependencies = [
     { name = "db" },
     { name = "env" },
     { name = "fastapi", extra = ["standard-no-fastapi-cloud-cli"] },
+    { name = "httpx" },
     { name = "mistralai" },
     { name = "opentelemetry-instrumentation-httpx" },
     { name = "pydantic" },
@@ -109,16 +110,12 @@ dependencies = [
     { name = "workflows-app" },
 ]
 
-[package.dev-dependencies]
-dev = [
-    { name = "httpx" },
-]
-
 [package.metadata]
 requires-dist = [
     { name = "db", editable = "packages/py/db" },
     { name = "env", editable = "packages/py/env" },
     { name = "fastapi", extras = ["standard-no-fastapi-cloud-cli"], specifier = ">=0.143.0" },
+    { name = "httpx", specifier = ">=0.28.1" },
     { name = "mistralai", specifier = ">=3.6.0" },
     { name = "opentelemetry-instrumentation-httpx", specifier = ">=0.66b2" },
     { name = "pydantic", specifier = ">=2.14.1" },
@@ -126,9 +123,6 @@ requires-dist = [
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.54" },
     { name = "workflows-app", editable = "apps/worker" },
 ]
-
-[package.metadata.requires-dev]
-dev = [{ name = "httpx", specifier = ">=0.28.1" }]
 
 [[package]]
 name = "app-workspace"
@@ -2426,11 +2420,13 @@ name = "workflows-app"
 version = "0.1.0"
 source = { editable = "apps/worker" }
 dependencies = [
+    { name = "db" },
     { name = "env" },
     { name = "mistralai" },
     { name = "mistralai-workflows", extra = ["mistralai"] },
     { name = "pydantic" },
     { name = "pypdf" },
+    { name = "sqlalchemy" },
     { name = "structlog" },
     { name = "utils" },
 ]
@@ -2444,11 +2440,13 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "db", editable = "packages/py/db" },
     { name = "env", editable = "packages/py/env" },
     { name = "mistralai", specifier = ">=3.6.0" },
     { name = "mistralai-workflows", extras = ["mistralai"], specifier = ">=4.0.2,<5.0.0" },
     { name = "pydantic", specifier = ">=2.14.1" },
     { name = "pypdf", specifier = ">=6.0.0" },
+    { name = "sqlalchemy", specifier = ">=2.0.0" },
     { name = "structlog", specifier = ">=25.5.0" },
     { name = "utils", editable = "packages/py/utils" },
 ]

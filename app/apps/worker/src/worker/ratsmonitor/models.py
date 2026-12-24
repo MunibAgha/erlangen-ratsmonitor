@@ -11,6 +11,7 @@ MAX_PDFS = 4
 MAX_PDF_BYTES = 10_000_000
 MAX_HTML_BYTES = 4_000_000
 MAX_DOCUMENT_CHARACTERS = 90_000
+MAX_MAP_LOCATIONS = 8
 
 
 def normalize_ratsinfo_url(value: str) -> str:
@@ -95,6 +96,33 @@ class PlanningPoint(KeyPoint):
     significance: Literal["hoch", "mittel", "niedrig"] = "mittel"
 
 
+class MapLocationDraft(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    street: str = Field(min_length=1, max_length=200)
+    description: str = Field(min_length=1, max_length=2_000)
+    status: Literal["antrag", "vorplanung", "beschluss", "information", "sonstiges"] = (
+        "sonstiges"
+    )
+    source_urls: list[str] = Field(default_factory=list)
+
+
+class MapLocation(MapLocationDraft):
+    latitude: float | None = None
+    longitude: float | None = None
+    display_name: str | None = None
+    geocode_status: Literal["found", "unresolved"] = "unresolved"
+    geocode_note: str | None = None
+
+
+class GeocodeInput(BaseModel):
+    locations: list[MapLocationDraft] = Field(default_factory=list, max_length=20)
+
+
+class GeocodeResult(BaseModel):
+    locations: list[MapLocation] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+
 class ReportSummary(BaseModel):
     title: str
     overview: str
@@ -103,6 +131,9 @@ class ReportSummary(BaseModel):
     planning: list[PlanningPoint] = Field(default_factory=list)
     decisions: list[KeyPoint] = Field(default_factory=list)
     open_points: list[KeyPoint] = Field(default_factory=list)
+    map_locations: list[MapLocationDraft] = Field(
+        default_factory=list, max_length=MAX_MAP_LOCATIONS
+    )
     warnings: list[str] = Field(default_factory=list)
 
 
@@ -134,5 +165,6 @@ class ReportResult(BaseModel):
     summary: ReportSummary
     sources: list[SourceMetadata]
     usage: TokenUsage
+    map_locations: list[MapLocation] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     omitted_documents: int = 0

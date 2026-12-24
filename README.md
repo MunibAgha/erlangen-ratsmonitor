@@ -15,9 +15,14 @@ Die Oberfläche verwendet Ultramarin, Zinnober und Alabaster sowie Archivo und S
 - Kanonisierung von SessionNet-Linkvarianten und Entfernung exakter Dokumentduplikate
 - HTML- und Text-PDF-Verarbeitung mit `pypdf`; OCR ist deaktiviert und bildbasierte PDFs werden gekennzeichnet
 - Strukturierte Zusammenfassung mit Mistral 5 Flash und validierten Quellen-URLs
-- Harte Limits von 300.000 Input- und 50.000 Output-Token pro Lauf; Kürzungen und ausgelassene Dokumente werden angezeigt
-- Postgres-Speicherung von Status, Ergebnis, Quellenmetadaten und Token-Verbrauch
+- Interaktive Erlangen-Karte mit OpenStreetMap-Kacheln und quellenverlinkten Straßen- und Ortsthemen; Markierungen sind Dokumentthemen, nicht automatisch bestätigte Baustellen oder Sperrungen
+- Stadtratskalender direkt aus Ratsinfo mit Monatsnavigation, Originalterminen und direktem Start einer Zusammenfassung
+- Stapelverarbeitung langer Sitzungen in Blöcken von höchstens 8.000 Zeichen, damit alle ausgewählten Dokumente verarbeitet werden können
+- Harte Gesamtlimits von 300.000 Input- und 50.000 Output-Token pro Lauf über alle Stapel; Kürzungen und ausgelassene Dokumente werden angezeigt
+- Postgres-Speicherung von Status, Ergebnis, Quellenmetadaten, Token-Verbrauch und Geocoding-Cache
 - Manuelle Workflows mit `on_behalf_of=True`: Modellaufrufe laufen über die angemeldete Mistral-Identität und deren Abo-Kontingent
+
+Für die Karte werden ausschließlich öffentliche Straßen- und Ortsnamen aus den Ratsunterlagen an [Photon](https://photon.komoot.io/) gesendet. Pro Bericht sind höchstens acht neue Geocoding-Anfragen mit mindestens 1,1 Sekunden Abstand vorgesehen; positive und negative Treffer werden 30 Tage in Postgres zwischengespeichert. Mehrdeutige Treffer und Orte außerhalb des geprüften Erlanger Bereichs bleiben ohne Marker. Die Kartenkacheln lädt der Browser von [OpenStreetMap](https://www.openstreetmap.org/copyright); dabei werden technische Verbindungsdaten wie die IP-Adresse an den Kacheldienst übertragen. Personenbezogene Daten aus Dokumenten werden nicht an Photon gesendet.
 
 Es gibt bewusst **keinen täglichen Zeitplan**. Scheduled Workflows können kein OBO verwenden und würden stattdessen über die Deployment-Identität abgerechnet. Berichte enthalten nur öffentliche Ratsinformationen und sind für den Workspace sichtbar.
 
@@ -43,6 +48,8 @@ gh pr checkout 1
 cd app
 bun run install-all
 ```
+
+Nach einem Update mit einer neuen Datenbankmigration Docker Desktop und anschließend `mistral dev` neu starten. Beim Start wird auch die Migration `ratsmonitor_0002` für den Geocoding-Cache angewendet; die bisherige `.env` kann unverändert bleiben.
 
 Nach einem Merge kann statt `gh pr checkout 1` der `main`-Branch verwendet werden.
 

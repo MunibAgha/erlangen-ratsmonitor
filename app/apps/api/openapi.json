@@ -1,6 +1,88 @@
 {
   "components": {
     "schemas": {
+      "CalendarEvent": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "date",
+          "url"
+        ],
+        "title": "CalendarEvent",
+        "type": "object"
+      },
+      "CalendarResponse": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarEvent"
+            },
+            "maxItems": 100,
+            "title": "Events",
+            "type": "array"
+          },
+          "month": {
+            "title": "Month",
+            "type": "integer"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "month",
+          "source_url"
+        ],
+        "title": "CalendarResponse",
+        "type": "object"
+      },
       "DependencyStatus": {
         "properties": {
           "configured": {
@@ -137,6 +219,155 @@
           "text"
         ],
         "title": "KeyPoint",
+        "type": "object"
+      },
+      "MapLocation": {
+        "properties": {
+          "description": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "geocode_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Geocode Note"
+          },
+          "geocode_status": {
+            "default": "unresolved",
+            "enum": [
+              "found",
+              "unresolved"
+            ],
+            "title": "Geocode Status",
+            "type": "string"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "source_urls": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Urls",
+            "type": "array"
+          },
+          "status": {
+            "default": "sonstiges",
+            "enum": [
+              "antrag",
+              "vorplanung",
+              "beschluss",
+              "information",
+              "sonstiges"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "street": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Street",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "street",
+          "description"
+        ],
+        "title": "MapLocation",
+        "type": "object"
+      },
+      "MapLocationDraft": {
+        "properties": {
+          "description": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "source_urls": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Urls",
+            "type": "array"
+          },
+          "status": {
+            "default": "sonstiges",
+            "enum": [
+              "antrag",
+              "vorplanung",
+              "beschluss",
+              "information",
+              "sonstiges"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "street": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Street",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "street",
+          "description"
+        ],
+        "title": "MapLocationDraft",
         "type": "object"
       },
       "PlanningPoint": {
@@ -289,6 +520,13 @@
       },
       "ReportResult": {
         "properties": {
+          "map_locations": {
+            "items": {
+              "$ref": "#/components/schemas/MapLocation"
+            },
+            "title": "Map Locations",
+            "type": "array"
+          },
           "omitted_documents": {
             "default": 0,
             "title": "Omitted Documents",
@@ -354,6 +592,14 @@
               "$ref": "#/components/schemas/KeyPoint"
             },
             "title": "Key Points",
+            "type": "array"
+          },
+          "map_locations": {
+            "items": {
+              "$ref": "#/components/schemas/MapLocationDraft"
+            },
+            "maxItems": 8,
+            "title": "Map Locations",
             "type": "array"
           },
           "open_points": {
@@ -549,6 +795,58 @@
           }
         },
         "summary": "Report dependency status; always answers 200"
+      }
+    },
+    "/api/v1/calendar": {
+      "get": {
+        "operationId": "get_ratsmonitor_calendar",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2000,
+              "title": "Year",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "maximum": 12,
+              "minimum": 1,
+              "title": "Month",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Ratsmonitor Calendar"
       }
     },
     "/api/v1/reports": {

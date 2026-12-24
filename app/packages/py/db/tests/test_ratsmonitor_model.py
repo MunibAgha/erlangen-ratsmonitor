@@ -1,4 +1,4 @@
-from db.models.ratsmonitor import ReportRow
+from db.models.ratsmonitor import GeocodeRow, ReportRow
 from sqlmodel import SQLModel
 
 
@@ -13,3 +13,15 @@ def test_report_defaults_are_safe() -> None:
     assert row.input_tokens == 0
     assert row.output_tokens == 0
     assert row.tokens_estimated is False
+
+
+def test_geocode_cache_is_registered_and_caches_negative_results() -> None:
+    assert "ratsmonitor_geocodes" in SQLModel.metadata.tables
+    row = GeocodeRow(
+        query="grossparkplatz",
+        status="unresolved",
+        display_name="Kein eindeutiger Treffer",
+    )
+    assert row.latitude is None
+    assert row.longitude is None
+    assert row.status == "unresolved"
