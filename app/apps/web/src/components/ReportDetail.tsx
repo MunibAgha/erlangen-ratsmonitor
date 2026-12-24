@@ -182,7 +182,7 @@ export const ReportDetail = ({ report }: { report: ReportResponse }) => {
       </Section>
 
       <Section title="Karte: Straßen und Orte">
-        <ErlangenMap locations={result.map_locations ?? []} />
+        <ErlangenMap locations={result.map_locations ?? []} sources={result.sources} />
       </Section>
 
       <Section title="Kernaussagen">

@@ -15,7 +15,7 @@ Die Oberfläche verwendet Ultramarin, Zinnober und Alabaster sowie Archivo und S
 - Kanonisierung von SessionNet-Linkvarianten und Entfernung exakter Dokumentduplikate
 - HTML- und Text-PDF-Verarbeitung mit `pypdf`; OCR ist deaktiviert und bildbasierte PDFs werden gekennzeichnet
 - Strukturierte Zusammenfassung mit Mistral 5 Flash und validierten Quellen-URLs
-- Interaktive Erlangen-Karte mit OpenStreetMap-Kacheln und quellenverlinkten Straßen- und Ortsthemen; Markierungen sind Dokumentthemen, nicht automatisch bestätigte Baustellen oder Sperrungen
+- Interaktive Erlangen-Karte mit OpenStreetMap-Kacheln, Status-/Quellen-/Textfiltern, Ortsliste, Popups und gruppierten Themen-Markern; Markierungen sind Dokumentthemen, nicht automatisch bestätigte Baustellen oder Sperrungen
 - Stadtratskalender direkt aus Ratsinfo mit Monatsnavigation, Originalterminen und direktem Start einer Zusammenfassung
 - Stapelverarbeitung langer Sitzungen in Blöcken von höchstens 8.000 Zeichen, damit alle ausgewählten Dokumente verarbeitet werden können
 - Harte Gesamtlimits von 300.000 Input- und 50.000 Output-Token pro Lauf über alle Stapel; Kürzungen und ausgelassene Dokumente werden angezeigt

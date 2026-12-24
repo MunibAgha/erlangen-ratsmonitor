@@ -81,7 +81,8 @@ describe("ReportDetail", () => {
     expect(screen.getByText("330.000 €")).toBeTruthy();
     expect(screen.getByText("Neues Stadtquartier")).toBeTruthy();
     expect(screen.getByText("Karte: Straßen und Orte")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "1: Hedenusstraße, Schulstraße" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Hedenusstraße: 1 Thema" })).toBeTruthy();
+    expect(screen.getByLabelText("Originalquelle")).toBeTruthy();
     expect(screen.getAllByText("Ein Anhang wurde gekürzt.").length).toBeGreaterThan(0);
     const links = screen.getAllByRole("link", { name: "Quelle 1 ↗" });
     expect(links.length).toBeGreaterThan(0);
