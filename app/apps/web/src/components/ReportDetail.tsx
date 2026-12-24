@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import type { KeyPoint, ReportResponse } from "@/api/generated";
 import { ErlangenMap } from "@/components/ErlangenMap";
+import { SummaryOverview } from "@/components/SummaryOverview";
 
 const numberFormat = new Intl.NumberFormat("de-DE");
 
@@ -89,17 +90,7 @@ export const ReportDetail = ({ report }: { report: ReportResponse }) => {
 
   return (
     <div>
-      <article className="rounded-3xl bg-ultramarin p-6 text-alabaster shadow-lg sm:p-8">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-himmelblau">
-          Zusammenfassung
-        </p>
-        <h2 className="mt-3 font-archivo text-3xl font-black leading-tight tracking-tight sm:text-4xl">
-          {result.summary.title}
-        </h2>
-        <p className="mt-4 max-w-3xl text-base leading-7 text-alabaster/90">
-          {result.summary.overview}
-        </p>
-      </article>
+      <SummaryOverview title={result.summary.title} overview={result.summary.overview} />
 
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <div className="rounded-2xl border border-ultramarin/15 bg-hellcreme p-5">

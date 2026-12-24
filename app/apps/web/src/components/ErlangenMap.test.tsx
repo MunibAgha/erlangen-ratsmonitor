@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import type { MapLocation, SourceMetadata } from "@/api/generated";
@@ -57,18 +57,20 @@ const locations: MapLocation[] = [
   },
 ];
 
-const tileZoom = (url: string) => Number(url.match(/tile\.openstreetmap\.org\/(\d+)\//)?.[1]);
-
 describe("ErlangenMap", () => {
-  it("shows tiles, markers, location list, attribution and unresolved locations", () => {
+  beforeEach(() => {
+    spyOn(window.HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  });
+
+  it("shows the vector map, markers, location list, attribution and unresolved locations", () => {
     const { container } = render(<ErlangenMap locations={locations} />);
 
-    expect(container.querySelectorAll('img[src*="tile.openstreetmap.org"]').length).toBeGreaterThan(
-      0,
-    );
+    expect(screen.getByTestId("erlangen-vector-map")).toBeTruthy();
+    expect(container.querySelectorAll('img[src*="tile.openstreetmap.org"]').length).toBe(0);
     expect(screen.getByRole("button", { name: "Hedenusstraße: 1 Thema" })).toBeTruthy();
     expect(screen.getByRole("complementary", { name: "Orte in dieser Auswahl" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "© OpenStreetMap contributors" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "OpenStreetMap-Mitwirkende" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Overture Maps" })).toBeTruthy();
     expect(screen.getByText("Nicht eindeutig verortet")).toBeTruthy();
     expect(screen.getByText("Kein eindeutiger Straßentreffer in Erlangen.")).toBeTruthy();
   });
@@ -132,13 +134,14 @@ describe("ErlangenMap", () => {
     expect(screen.getByRole("status").textContent).toBe("2 Orte · 3 Themen");
   });
 
-  it("changes the tile zoom and explains empty filter results", async () => {
-    const { container } = render(<ErlangenMap locations={locations} />);
-    const before = tileZoom(container.querySelector("img")?.src ?? "");
+  it("changes the map zoom and explains empty filter results", async () => {
+    render(<ErlangenMap locations={locations} />);
+    const map = screen.getByRole("region", { name: /Interaktive Karte/u });
+    const before = Number(map.getAttribute("data-zoom"));
 
     fireEvent.click(screen.getByRole("button", { name: "Karte vergrößern" }));
     await waitFor(() => {
-      expect(tileZoom(container.querySelector("img")?.src ?? "")).toBe(before + 1);
+      expect(Number(map.getAttribute("data-zoom"))).toBe(before + 1);
     });
     fireEvent.change(screen.getByLabelText("Ort oder Thema suchen"), {
       target: { value: "nicht vorhanden" },

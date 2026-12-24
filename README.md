@@ -15,14 +15,17 @@ Die Oberfläche verwendet Ultramarin, Zinnober und Alabaster sowie Archivo und S
 - Kanonisierung von SessionNet-Linkvarianten und Entfernung exakter Dokumentduplikate
 - HTML- und Text-PDF-Verarbeitung mit `pypdf`; OCR ist deaktiviert und bildbasierte PDFs werden gekennzeichnet
 - Strukturierte Zusammenfassung mit Mistral 5 Flash und validierten Quellen-URLs
-- Interaktive Erlangen-Karte mit OpenStreetMap-Kacheln, Status-/Quellen-/Textfiltern, Ortsliste, Popups und gruppierten Themen-Markern; Markierungen sind Dokumentthemen, nicht automatisch bestätigte Baustellen oder Sperrungen
+- Aufklappbare Kurzübersicht mit einzelnen Sätzen statt eines zusammenhängenden Fließtextblocks
+- Interaktive Erlangen-Karte mit lokaler Vektorgrafik, Status-/Quellen-/Textfiltern, Ortsliste, Popups und gruppierten Themen-Markern; Markierungen sind Dokumentthemen, nicht automatisch bestätigte Baustellen oder Sperrungen
 - Stadtratskalender direkt aus Ratsinfo mit Monatsnavigation, Originalterminen und direktem Start einer Zusammenfassung
 - Stapelverarbeitung langer Sitzungen in Blöcken von höchstens 8.000 Zeichen, damit alle ausgewählten Dokumente verarbeitet werden können
 - Harte Gesamtlimits von 300.000 Input- und 50.000 Output-Token pro Lauf über alle Stapel; Kürzungen und ausgelassene Dokumente werden angezeigt
 - Postgres-Speicherung von Status, Ergebnis, Quellenmetadaten, Token-Verbrauch und Geocoding-Cache
 - Manuelle Workflows mit `on_behalf_of=True`: Modellaufrufe laufen über die angemeldete Mistral-Identität und deren Abo-Kontingent
 
-Für die Karte werden ausschließlich öffentliche Straßen- und Ortsnamen aus den Ratsunterlagen an [Photon](https://photon.komoot.io/) gesendet. Pro Bericht sind höchstens acht neue Geocoding-Anfragen mit mindestens 1,1 Sekunden Abstand vorgesehen; positive und negative Treffer werden 30 Tage in Postgres zwischengespeichert. Mehrdeutige Treffer und Orte außerhalb des geprüften Erlanger Bereichs bleiben ohne Marker. Die Kartenkacheln lädt der Browser von [OpenStreetMap](https://www.openstreetmap.org/copyright); dabei werden technische Verbindungsdaten wie die IP-Adresse an den Kacheldienst übertragen. Personenbezogene Daten aus Dokumenten werden nicht an Photon gesendet.
+Für die Geocodierung werden ausschließlich öffentliche Straßen- und Ortsnamen aus den Ratsunterlagen an [Photon](https://photon.komoot.io/) gesendet. Pro Bericht sind höchstens acht neue Geocoding-Anfragen mit mindestens 1,1 Sekunden Abstand vorgesehen; positive und negative Treffer werden 30 Tage in Postgres zwischengespeichert. Mehrdeutige Treffer und Orte außerhalb des geprüften Erlanger Bereichs bleiben ohne Marker. Personenbezogene Daten aus Dokumenten werden nicht an Photon gesendet.
+
+Der Kartengrund ist lokal unter `app/apps/web/src/components/erlangenPlan.json` gebündelt; beim Verschieben oder Zoomen werden keine OSM-Kacheln nachgeladen. Die Vektordaten stammen aus der bereitgestellten Datei `Ratskalender offline.html`, deren Karte auf [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright) und [Overture Maps](https://overturemaps.org/) verweist. Diese Quellenangabe zeigt die App auch in der Karte an. Es gelten die Bedingungen der Datenanbieter, insbesondere die [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/) und die [ODC-Attribution-Lizenz](https://opendatacommons.org/licenses/by/1-0/).
 
 Es gibt bewusst **keinen täglichen Zeitplan**. Scheduled Workflows können kein OBO verwenden und würden stattdessen über die Deployment-Identität abgerechnet. Berichte enthalten nur öffentliche Ratsinformationen und sind für den Workspace sichtbar.
 

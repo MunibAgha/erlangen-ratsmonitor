@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 import type { MapLocation, SourceMetadata } from "@/api/generated";
-import { fitBounds, project, unproject, TILE_SIZE, type LatLon } from "@/components/mapMath";
+import { ErlangenVectorCanvas } from "@/components/ErlangenVectorCanvas";
+import { fitBounds, project, unproject, type LatLon } from "@/components/mapMath";
 
 const DEFAULT_CENTER: LatLon = { latitude: 49.5932, longitude: 11.0075 };
 const statusLabels = {
@@ -162,6 +163,14 @@ export const ErlangenMap = ({
     () => filteredLocations.filter((location) => !isFoundLocation(location)),
     [filteredLocations],
   );
+  const markerPositions = useMemo(
+    () =>
+      groups.map((group) => ({
+        latitude: group.latitude,
+        longitude: group.longitude,
+      })),
+    [groups],
+  );
   const hasGroups = groups.length > 0;
   const selectedGroup = groups.find((group) => group.key === selectedKey) ?? null;
   const filtersActive = query !== "" || status !== "alle" || source !== "alle";
@@ -216,29 +225,6 @@ export const ErlangenMap = ({
   const centerPoint = project(center, zoom);
   const left = centerPoint.x - viewport.width / 2;
   const top = centerPoint.y - viewport.height / 2;
-  const tileCount = 2 ** zoom;
-  const tiles: Array<{ x: number; y: number; left: number; top: number }> = [];
-  for (
-    let x = Math.floor(left / TILE_SIZE);
-    x <= Math.floor((left + viewport.width) / TILE_SIZE);
-    x += 1
-  ) {
-    for (
-      let y = Math.floor(top / TILE_SIZE);
-      y <= Math.floor((top + viewport.height) / TILE_SIZE);
-      y += 1
-    ) {
-      if (y < 0 || y >= tileCount) {
-        continue;
-      }
-      tiles.push({
-        x: (x + tileCount) % tileCount,
-        y,
-        left: x * TILE_SIZE - left,
-        top: y * TILE_SIZE - top,
-      });
-    }
-  }
 
   const selectGroup = (group: LocationGroup) => {
     setSelectedKey(group.key);
@@ -383,30 +369,23 @@ export const ErlangenMap = ({
               ref={containerRef}
               role="region"
               aria-label="Interaktive Karte von Erlangen. Mit Pfeiltasten verschiebbar."
+              data-zoom={zoom}
               tabIndex={0}
               onKeyDown={handleKeyDown}
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
-              className="relative min-h-[360px] cursor-grab overflow-hidden rounded-2xl border-2 border-ultramarin bg-nebelblau/30 outline-none active:cursor-grabbing focus:ring-2 focus:ring-himmelblau sm:min-h-[420px]"
+              className="relative min-h-[360px] cursor-grab overflow-hidden rounded-2xl border-2 border-ultramarin bg-alabaster outline-none active:cursor-grabbing focus:ring-2 focus:ring-himmelblau sm:min-h-[420px]"
               style={{ height: "min(74vh, 720px)", touchAction: "none" }}
             >
-              {tiles.map((tile) => (
-                <img
-                  key={`${zoom}/${tile.x}/${tile.y}`}
-                  src={`https://tile.openstreetmap.org/${zoom}/${tile.x}/${tile.y}.png`}
-                  alt=""
-                  draggable={false}
-                  className="pointer-events-none absolute max-w-none select-none"
-                  style={{
-                    left: tile.left,
-                    top: tile.top,
-                    width: TILE_SIZE,
-                    height: TILE_SIZE,
-                  }}
-                />
-              ))}
+              <ErlangenVectorCanvas
+                center={center}
+                zoom={zoom}
+                width={viewport.width}
+                height={viewport.height}
+                markers={markerPositions}
+              />
               {groups.map((group) => {
                 const point = project(group, zoom);
                 const markerLeft = point.x - left;
@@ -496,15 +475,29 @@ export const ErlangenMap = ({
                   </div>
                 </div>
               ) : null}
-              <a
-                href="https://www.openstreetmap.org/copyright"
-                target="_blank"
-                rel="noreferrer"
+              <div
+                className="absolute bottom-2 right-2 z-10 rounded bg-hellcreme/90 px-2 py-1 text-[11px] font-semibold text-darkblue"
                 onPointerDown={(event) => event.stopPropagation()}
-                className="absolute bottom-2 right-2 z-10 rounded bg-white/90 px-2 py-1 text-[11px] text-darkblue"
               >
-                © OpenStreetMap contributors
-              </a>
+                ©{" "}
+                <a
+                  href="https://www.openstreetmap.org/copyright"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline"
+                >
+                  OpenStreetMap-Mitwirkende
+                </a>
+                ,{" "}
+                <a
+                  href="https://overturemaps.org/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline"
+                >
+                  Overture Maps
+                </a>
+              </div>
             </div>
             <p className="mt-3 text-xs leading-5 text-graublau">
               Karte verschieben oder Pfeiltasten verwenden. Zahl am Marker: mehrere Themen am selben

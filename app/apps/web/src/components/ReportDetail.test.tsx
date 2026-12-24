@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { render, screen } from "@testing-library/react";
 
 import type { ReportResponse } from "@/api/generated";
@@ -76,6 +76,10 @@ const completedReport: ReportResponse = {
 };
 
 describe("ReportDetail", () => {
+  beforeEach(() => {
+    spyOn(window.HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  });
+
   it("shows finance, planning, warnings and source links", () => {
     render(<ReportDetail report={completedReport} />);
     expect(screen.getByText("330.000 €")).toBeTruthy();
