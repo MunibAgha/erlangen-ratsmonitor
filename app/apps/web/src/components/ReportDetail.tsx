@@ -1,37 +1,26 @@
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 
-import type { KeyPoint, ReportResponse } from "@/api/generated";
-import { ErlangenMap } from "@/components/ErlangenMap";
+import type { KeyPoint, ReportResponse, SourceMetadata } from "@/api/generated";
+import { SourceCitations } from "@/components/SourceCitations";
 import { SummaryOverview } from "@/components/SummaryOverview";
+
+const ErlangenMap = lazy(() =>
+  import("@/components/ErlangenMap").then((module) => ({
+    default: module.ErlangenMap,
+  })),
+);
 
 const numberFormat = new Intl.NumberFormat("de-DE");
 
-const SourceLinks = ({ urls, inverse = false }: { urls?: string[]; inverse?: boolean }) => {
-  if (!urls?.length) {
-    return null;
-  }
-  return (
-    <div className="mt-3 flex flex-wrap gap-2">
-      {urls.map((url, index) => (
-        <a
-          key={url}
-          href={url}
-          target="_blank"
-          rel="noreferrer"
-          className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
-            inverse
-              ? "border-alabaster/40 text-alabaster hover:bg-alabaster hover:text-ultramarin"
-              : "border-ultramarin/25 text-ultramarin hover:bg-ultramarin hover:text-alabaster"
-          }`}
-        >
-          Quelle {index + 1} ↗
-        </a>
-      ))}
-    </div>
-  );
-};
-
-const PointCard = ({ point, accent = false }: { point: KeyPoint; accent?: boolean }) => (
+const PointCard = ({
+  point,
+  sources,
+  accent = false,
+}: {
+  point: KeyPoint;
+  sources: SourceMetadata[];
+  accent?: boolean;
+}) => (
   <article
     className={`rounded-2xl border p-5 ${accent ? "border-ultramarin bg-ultramarin text-alabaster" : "border-ultramarin/20 bg-white"}`}
   >
@@ -43,7 +32,12 @@ const PointCard = ({ point, accent = false }: { point: KeyPoint; accent?: boolea
     <p className={`mt-2 text-sm leading-6 ${accent ? "text-alabaster/90" : "text-darkblue"}`}>
       {point.text}
     </p>
-    <SourceLinks urls={point.source_urls} inverse={accent} />
+    <SourceCitations
+      citations={point.citations}
+      urls={point.source_urls}
+      sources={sources}
+      inverse={accent}
+    />
   </article>
 );
 
@@ -87,10 +81,17 @@ export const ReportDetail = ({ report }: { report: ReportResponse }) => {
     new Set([...(result.warnings ?? []), ...(result.summary.warnings ?? [])]),
   );
   const usage = result.usage;
+  const cachedInput = usage.cached_input_tokens ?? 0;
+  const cachedOutput = usage.cached_output_tokens ?? 0;
 
   return (
     <div>
-      <SummaryOverview title={result.summary.title} overview={result.summary.overview} />
+      <SummaryOverview
+        title={result.summary.title}
+        overview={result.summary.overview}
+        highlights={result.summary.highlights}
+        sources={result.sources}
+      />
 
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <div className="rounded-2xl border border-ultramarin/15 bg-hellcreme p-5">
@@ -117,6 +118,13 @@ export const ReportDetail = ({ report }: { report: ReportResponse }) => {
           Token-Werte geschätzt, weil die API keine Verbrauchsdaten zurückgegeben hat.
         </p>
       ) : null}
+      {cachedInput > 0 || cachedOutput > 0 ? (
+        <p className="mt-3 rounded-2xl border border-ultramarin/15 bg-hellcreme p-4 text-sm font-semibold text-ultramarin">
+          Dokument-Cache: {usage.cache_hits ?? 0} Blöcke wiederverwendet, dadurch{" "}
+          {numberFormat.format(cachedInput)} Input- und {numberFormat.format(cachedOutput)}{" "}
+          Output-Tokens nicht erneut verbraucht.
+        </p>
+      ) : null}
 
       <Section title="Finanzen">
         {result.summary.finance?.length ? (
@@ -135,7 +143,11 @@ export const ReportDetail = ({ report }: { report: ReportResponse }) => {
                   {point.title}
                 </h3>
                 <p className="mt-2 text-sm leading-6 text-darkblue">{point.text}</p>
-                <SourceLinks urls={point.source_urls} />
+                <SourceCitations
+                  citations={point.citations}
+                  urls={point.source_urls}
+                  sources={result.sources}
+                />
               </article>
             ))}
           </div>
@@ -161,7 +173,11 @@ export const ReportDetail = ({ report }: { report: ReportResponse }) => {
                   </span>
                 </div>
                 <p className="mt-2 text-sm leading-6 text-darkblue">{point.text}</p>
-                <SourceLinks urls={point.source_urls} />
+                <SourceCitations
+                  citations={point.citations}
+                  urls={point.source_urls}
+                  sources={result.sources}
+                />
               </article>
             ))}
           </div>
@@ -173,14 +189,22 @@ export const ReportDetail = ({ report }: { report: ReportResponse }) => {
       </Section>
 
       <Section title="Karte: Straßen und Orte">
-        <ErlangenMap locations={result.map_locations ?? []} sources={result.sources} />
+        <Suspense
+          fallback={
+            <p className="rounded-2xl border border-dashed border-ultramarin/30 bg-hellcreme p-5 text-sm text-graublau">
+              Karte und lokale Vektordaten werden geladen …
+            </p>
+          }
+        >
+          <ErlangenMap locations={result.map_locations ?? []} sources={result.sources} />
+        </Suspense>
       </Section>
 
       <Section title="Kernaussagen">
         {result.summary.key_points?.length ? (
           <div className="grid gap-4 lg:grid-cols-2">
             {result.summary.key_points.map((point, index) => (
-              <PointCard key={`${point.title}-${index}`} point={point} />
+              <PointCard key={`${point.title}-${index}`} point={point} sources={result.sources} />
             ))}
           </div>
         ) : (
@@ -193,7 +217,12 @@ export const ReportDetail = ({ report }: { report: ReportResponse }) => {
           {result.summary.decisions?.length ? (
             <div className="space-y-4">
               {result.summary.decisions.map((point, index) => (
-                <PointCard key={`${point.title}-${index}`} point={point} accent />
+                <PointCard
+                  key={`${point.title}-${index}`}
+                  point={point}
+                  sources={result.sources}
+                  accent
+                />
               ))}
             </div>
           ) : (
@@ -204,7 +233,7 @@ export const ReportDetail = ({ report }: { report: ReportResponse }) => {
           {result.summary.open_points?.length ? (
             <div className="space-y-4">
               {result.summary.open_points.map((point, index) => (
-                <PointCard key={`${point.title}-${index}`} point={point} />
+                <PointCard key={`${point.title}-${index}`} point={point} sources={result.sources} />
               ))}
             </div>
           ) : (
@@ -240,6 +269,7 @@ export const ReportDetail = ({ report }: { report: ReportResponse }) => {
                 <span className="rounded-full bg-ultramarin px-2 py-1 text-alabaster">
                   {source.kind.toUpperCase()}
                 </span>
+                {source.page_count ? <span>{source.page_count} PDF-Seiten</span> : null}
                 {source.truncated ? <span className="text-zinnober">gekürzt</span> : null}
                 {source.error ? <span className="text-zinnober">Lesefehler</span> : null}
               </div>

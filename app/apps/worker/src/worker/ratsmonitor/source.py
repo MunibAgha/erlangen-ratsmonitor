@@ -9,9 +9,13 @@ from .models import (
     DOCUMENT_TOKEN_BUDGET,
     MAX_DOCUMENT_CHARACTERS,
     MAX_DOCUMENTS,
+    DocumentPage,
+    KeyPoint,
     LinkTarget,
+    MapLocationDraft,
     PageContent,
     ReportSummary,
+    SourceCitation,
     SourceDocument,
     SourceMetadata,
     normalize_ratsinfo_url,
@@ -355,22 +359,90 @@ def source_metadata(document: SourceDocument) -> SourceMetadata:
         finance_score=document.finance_score,
         planning_score=document.planning_score,
         truncated=document.truncated,
+        page_count=len(document.pages) or None,
         error=document.error,
     )
+
+
+def _clean_citation(
+    citation: SourceCitation, document: SourceDocument
+) -> SourceCitation | None:
+    if citation.url != document.url:
+        return None
+    quote = citation.quote.strip()
+    if not quote:
+        return None
+    if document.kind == "html":
+        if _space(quote).casefold() not in _space(document.text).casefold():
+            return None
+        return SourceCitation(url=citation.url, quote=_space(quote))
+
+    pages: list[int] = []
+    start = 0
+    while (index := document.text.find(quote, start)) >= 0:
+        absolute_index = document.offset + index
+        page = next(
+            (
+                candidate.page
+                for candidate in document.pages
+                if candidate.start <= absolute_index < candidate.end
+            ),
+            None,
+        )
+        if page is not None:
+            pages.append(page)
+        start = index + len(quote)
+    unique_pages = list(dict.fromkeys(pages))
+    if citation.page is not None and citation.page not in unique_pages:
+        return None
+    page = citation.page or (unique_pages[0] if len(unique_pages) == 1 else None)
+    if page is None:
+        return None
+    return SourceCitation(url=citation.url, quote=quote, page=page)
+
+
+def _clean_point_citations(
+    point: KeyPoint | MapLocationDraft,
+    documents: list[SourceDocument],
+    warnings: list[str],
+) -> None:
+    allowed = {document.url: document for document in documents}
+    source_urls = [url for url in point.source_urls if url in allowed]
+    citations: list[SourceCitation] = []
+    seen: set[tuple[str, int | None, str]] = set()
+    for citation in point.citations:
+        document = allowed.get(citation.url)
+        cleaned = _clean_citation(citation, document) if document else None
+        if cleaned is None:
+            warnings.append(
+                f"Eine nicht belegbare Quellenstelle wurde entfernt: „{point.title}“."
+            )
+            continue
+        key = (cleaned.url, cleaned.page, cleaned.quote)
+        if key not in seen:
+            citations.append(cleaned)
+            seen.add(key)
+        source_urls.append(cleaned.url)
+    point.source_urls = list(dict.fromkeys(source_urls))
+    point.citations = citations
 
 
 def validate_summary_sources(
     summary: ReportSummary, documents: list[SourceDocument]
 ) -> tuple[ReportSummary, list[str]]:
-    allowed = {document.url for document in documents}
     cleaned = summary.model_copy(deep=True)
     warnings: list[str] = []
-    for field_name in ("key_points", "finance", "planning", "decisions", "open_points"):
+    for field_name in (
+        "highlights",
+        "key_points",
+        "finance",
+        "planning",
+        "decisions",
+        "open_points",
+    ):
         valid_points = []
         for point in getattr(cleaned, field_name):
-            point.source_urls = list(
-                dict.fromkeys(url for url in point.source_urls if url in allowed)
-            )
+            _clean_point_citations(point, documents, warnings)
             if point.source_urls:
                 valid_points.append(point)
             else:
@@ -381,9 +453,7 @@ def validate_summary_sources(
 
     valid_locations = []
     for point in cleaned.map_locations:
-        point.source_urls = list(
-            dict.fromkeys(url for url in point.source_urls if url in allowed)
-        )
+        _clean_point_citations(point, documents, warnings)
         if not point.source_urls:
             street = _space(point.street).casefold()
             point.source_urls = [
@@ -405,22 +475,46 @@ def validate_summary_sources(
     return cleaned, warnings
 
 
-def _read_pdf(content: bytes) -> str:
+def _read_pdf_pages(content: bytes) -> list[str]:
     from pypdf import PdfReader
 
     reader = PdfReader(BytesIO(content))
-    pages = []
-    for index in range(min(30, len(reader.pages))):
-        pages.append(reader.pages[index].extract_text() or "")
-    return _clean_text("\n".join(pages))
+    return [
+        _clean_text(reader.pages[index].extract_text() or "")
+        for index in range(min(30, len(reader.pages)))
+    ]
 
 
-async def extract_pdf_text(content: bytes) -> str:
+def mark_pdf_pages(pages: list[str]) -> tuple[str, list[DocumentPage]]:
+    parts: list[str] = []
+    markers: list[DocumentPage] = []
+    position = 0
+    for index, text in enumerate(pages, start=1):
+        marker = f"[PDF-Seite {index}]\n"
+        parts.append(marker)
+        position += len(marker)
+        start = position
+        parts.append(text)
+        position += len(text)
+        markers.append(DocumentPage(page=index, start=start, end=position))
+        parts.append("\n")
+        position += 1
+    return "".join(parts), markers
+
+
+async def extract_pdf_pages(content: bytes) -> list[str]:
     from pypdf.errors import PdfReadError
 
     try:
-        return await asyncio.wait_for(asyncio.to_thread(_read_pdf, content), timeout=60)
+        return await asyncio.wait_for(
+            asyncio.to_thread(_read_pdf_pages, content), timeout=60
+        )
     except TimeoutError:
         raise RuntimeError("Die PDF-Verarbeitung hat zu lange gedauert.") from None
     except (OSError, ValueError, PdfReadError):
         raise RuntimeError("Das PDF konnte nicht gelesen werden.") from None
+
+
+async def extract_pdf_text(content: bytes) -> str:
+    pages = await extract_pdf_pages(content)
+    return _clean_text("\n".join(pages))

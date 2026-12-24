@@ -80,17 +80,61 @@ describe("ReportDetail", () => {
     spyOn(window.HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   });
 
-  it("shows finance, planning, warnings and source links", () => {
+  it("shows finance, planning, warnings and source links", async () => {
     render(<ReportDetail report={completedReport} />);
     expect(screen.getByText("330.000 €")).toBeTruthy();
     expect(screen.getByText("Neues Stadtquartier")).toBeTruthy();
     expect(screen.getByText("Karte: Straßen und Orte")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Hedenusstraße: 1 Thema" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Hedenusstraße: 1 Thema" })).toBeTruthy();
     expect(screen.getByLabelText("Originalquelle")).toBeTruthy();
     expect(screen.getAllByText("Ein Anhang wurde gekürzt.").length).toBeGreaterThan(0);
-    const links = screen.getAllByRole("link", { name: "Quelle 1 ↗" });
+    const links = screen.getAllByRole("link", { name: "Originalquelle 1 ↗" });
     expect(links.length).toBeGreaterThan(0);
     expect(links[0]?.getAttribute("href")).toBe(url);
+  });
+
+  it("shows structured highlights, PDF citations and cache savings", () => {
+    const result = completedReport.result;
+    if (!result) {
+      throw new Error("Testbericht benötigt ein Ergebnis");
+    }
+    render(
+      <ReportDetail
+        report={{
+          ...completedReport,
+          result: {
+            ...result,
+            summary: {
+              ...result.summary,
+              highlights: [
+                {
+                  title: "Wichtigster Beschluss",
+                  text: "Die Vorlage wird mit 330.000 € beschlossen.",
+                  source_urls: [url],
+                  citations: [{ url, quote: "330.000 €", page: 2 }],
+                },
+              ],
+            },
+            sources: [{ ...result.sources[0]!, kind: "pdf", page_count: 2 }],
+            usage: {
+              ...result.usage,
+              cache_hits: 2,
+              cached_input_tokens: 1000,
+              cached_output_tokens: 500,
+            },
+          },
+        }}
+      />,
+    );
+
+    expect(screen.getByText("Wichtigster Beschluss")).toBeTruthy();
+    expect(screen.getByText("„330.000 €“")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Originalstelle öffnen ↗" })).toHaveProperty(
+      "href",
+      `${url}#page=2`,
+    );
+    expect(screen.getByText(/Dokument-Cache: 2 Blöcke/u)).toBeTruthy();
+    expect(screen.getByText(/1.000 Input- und 500 Output-Tokens/u)).toBeTruthy();
   });
 
   it("shows progress while no result is available", () => {

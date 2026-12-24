@@ -18,6 +18,7 @@ from worker.ratsmonitor.models import (
     MapLocationDraft,
     ReportRequest,
     ReportSummary,
+    SourceCitation,
     SourceDocument,
     SummarizeInput,
     SummaryResult,
@@ -29,11 +30,24 @@ from worker.ratsmonitor.source import (
     estimate_tokens,
     extract_pdf_text,
     fit_documents_to_budget,
+    mark_pdf_pages,
     parse_html,
     relevance_scores,
     validate_summary_sources,
 )
 from worker.workflows.ratsmonitor import RatsmonitorWorkflow
+
+
+@pytest.fixture(autouse=True)
+def disable_summary_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def no_cache(*args: object) -> None:
+        return None
+
+    async def no_store(*args: object) -> None:
+        return None
+
+    monkeypatch.setattr(activities, "get_cached_summary", no_cache)
+    monkeypatch.setattr(activities, "store_cached_summary", no_store)
 
 
 def test_ratsinfo_url_is_normalized() -> None:
@@ -194,6 +208,79 @@ def test_map_location_fallback_requires_the_street_in_the_source() -> None:
 
     assert cleaned.map_locations[0].source_urls == [url]
     assert "Straßennamen zugeordnet" in warnings[0]
+
+
+def test_html_citations_require_a_verbatim_source_quote() -> None:
+    url = "https://ratsinfo.erlangen.de/vo0050.asp?__kvonr=1"
+    document = SourceDocument(
+        id="source-1",
+        title="Vorlage",
+        url=url,
+        kind="html",
+        text="Der Ausschuss beschließt 330.000 € für die Schule.",
+    )
+    summary = ReportSummary(
+        title="Bericht",
+        overview="Übersicht",
+        highlights=[
+            KeyPoint(
+                title="Belegt",
+                text="Finanzierung",
+                citations=[SourceCitation(url=url, quote="330.000 € für die Schule")],
+            ),
+            KeyPoint(
+                title="Erfunden",
+                text="Nicht im Dokument",
+                citations=[SourceCitation(url=url, quote="Eine Million Euro")],
+            ),
+        ],
+    )
+
+    cleaned, warnings = validate_summary_sources(summary, [document])
+
+    assert len(cleaned.highlights) == 1
+    assert cleaned.highlights[0].source_urls == [url]
+    assert cleaned.highlights[0].citations[0].quote == "330.000 € für die Schule"
+    assert len(warnings) == 2
+
+
+def test_pdf_citation_page_is_checked_against_split_offsets() -> None:
+    url = "https://ratsinfo.erlangen.de/getfile.asp?id=1&type=do"
+    text, pages = mark_pdf_pages(
+        ["Erste Seite ohne Belang.", "Der Beschluss umfasst 330.000 €."]
+    )
+    document = SourceDocument(
+        id="source-1",
+        title="PDF",
+        url=url,
+        kind="pdf",
+        text=text,
+        pages=pages,
+    )
+    quote = "Der Beschluss umfasst 330.000 €."
+    offset = text.index(quote)
+    piece = document.model_copy(update={"text": quote, "offset": offset}, deep=True)
+    summary = ReportSummary(
+        title="Bericht",
+        overview="Übersicht",
+        highlights=[
+            KeyPoint(
+                title="Richtige Seite",
+                text="Beschluss",
+                citations=[SourceCitation(url=url, quote=quote, page=2)],
+            ),
+            KeyPoint(
+                title="Falsche Seite",
+                text="Beschluss",
+                citations=[SourceCitation(url=url, quote=quote, page=1)],
+            ),
+        ],
+    )
+
+    cleaned, _ = validate_summary_sources(summary, [piece])
+
+    assert [point.title for point in cleaned.highlights] == ["Richtige Seite"]
+    assert cleaned.highlights[0].citations[0].page == 2
 
 
 @pytest.mark.asyncio

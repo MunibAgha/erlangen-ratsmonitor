@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerE
 import type { MapLocation, SourceMetadata } from "@/api/generated";
 import { ErlangenVectorCanvas } from "@/components/ErlangenVectorCanvas";
 import { fitBounds, project, unproject, type LatLon } from "@/components/mapMath";
+import { SourceCitations } from "@/components/SourceCitations";
 
 const DEFAULT_CENTER: LatLon = { latitude: 49.5932, longitude: 11.0075 };
 const statusLabels = {
@@ -34,28 +35,13 @@ const isFoundLocation = (location: MapLocation): location is FoundLocation =>
 const locationKey = (location: MapLocation) =>
   `${location.street}|${location.title}|${location.description}|${location.latitude}|${location.longitude}`;
 
-const SourceLinks = ({ urls }: { urls?: string[] }) => {
-  if (!urls?.length) {
-    return null;
-  }
-  return (
-    <div className="mt-3 flex flex-wrap gap-2">
-      {urls.map((url, index) => (
-        <a
-          key={url}
-          href={url}
-          target="_blank"
-          rel="noreferrer"
-          className="rounded-full border border-ultramarin/25 px-3 py-1 text-xs font-semibold text-ultramarin hover:bg-ultramarin hover:text-alabaster"
-        >
-          Originalquelle {index + 1} ↗
-        </a>
-      ))}
-    </div>
-  );
-};
-
-const LocationDetails = ({ location }: { location: MapLocation }) => (
+const LocationDetails = ({
+  location,
+  sources,
+}: {
+  location: MapLocation;
+  sources: SourceMetadata[];
+}) => (
   <article className="border-t border-ultramarin/15 py-4 first:border-t-0 first:pt-0 last:pb-0">
     <div className="flex flex-wrap items-center gap-2">
       <span className="rounded-full bg-ultramarin px-3 py-1 text-xs font-bold text-alabaster">
@@ -65,7 +51,7 @@ const LocationDetails = ({ location }: { location: MapLocation }) => (
     </div>
     <h4 className="mt-3 font-archivo text-lg font-extrabold text-ultramarin">{location.title}</h4>
     <p className="mt-2 text-sm leading-6 text-darkblue">{location.description}</p>
-    <SourceLinks urls={location.source_urls} />
+    <SourceCitations citations={location.citations} urls={location.source_urls} sources={sources} />
   </article>
 );
 
@@ -470,6 +456,7 @@ export const ErlangenMap = ({
                       <LocationDetails
                         key={`${locationKey(location)}-${index}`}
                         location={location}
+                        sources={sources}
                       />
                     ))}
                   </div>
@@ -573,7 +560,11 @@ export const ErlangenMap = ({
                 <p className="mt-1 text-sm text-graublau">
                   {location.geocode_note ?? "Keine eindeutigen Koordinaten verfügbar."}
                 </p>
-                <SourceLinks urls={location.source_urls} />
+                <SourceCitations
+                  citations={location.citations}
+                  urls={location.source_urls}
+                  sources={sources}
+                />
               </article>
             ))}
           </div>

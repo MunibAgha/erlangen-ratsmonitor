@@ -3,6 +3,7 @@ from types import SimpleNamespace
 import mistralai.workflows as workflows
 import pytest
 from worker.ratsmonitor import activities
+from worker.ratsmonitor.cache import summary_cache_key
 from worker.ratsmonitor.models import (
     KeyPoint,
     MapLocationDraft,
@@ -11,6 +12,18 @@ from worker.ratsmonitor.models import (
     SummarizeInput,
     SummaryResult,
 )
+
+
+@pytest.fixture(autouse=True)
+def disable_summary_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def no_cache(*args: object) -> None:
+        return None
+
+    async def no_store(*args: object) -> None:
+        return None
+
+    monkeypatch.setattr(activities, "get_cached_summary", no_cache)
+    monkeypatch.setattr(activities, "store_cached_summary", no_store)
 
 
 def make_document(identifier: str, characters: int) -> SourceDocument:
@@ -72,6 +85,13 @@ def test_split_documents_preserves_all_text_and_limits_batches() -> None:
             if document.id == original.id
         )
         assert reconstructed == original.text
+        for batch in batches:
+            for piece in batch:
+                if piece.id == original.id:
+                    assert (
+                        piece.text
+                        == original.text[piece.offset : piece.offset + len(piece.text)]
+                    )
 
 
 def test_combine_results_deduplicates_and_aggregates_usage() -> None:
@@ -92,21 +112,51 @@ def test_combine_results_deduplicates_and_aggregates_usage() -> None:
     assert any("Textblöcke" in warning for warning in combined.warnings)
 
 
+def test_combine_results_selects_four_structured_highlights() -> None:
+    results = [make_result(f"Block {index}", 100, 50) for index in range(3)]
+    for index, result in enumerate(results):
+        result.summary.highlights = [
+            KeyPoint(
+                title=f"Highlight {index}-1",
+                text="Haushalt und Bebauungsplan mit 330.000 €",
+                source_urls=["https://ratsinfo.erlangen.de/vo0050.asp?__kvonr=1"],
+            ),
+            KeyPoint(
+                title=f"Highlight {index}-2",
+                text="Der Ausschuss beschließt die Vorlage",
+                source_urls=["https://ratsinfo.erlangen.de/vo0050.asp?__kvonr=1"],
+            ),
+        ]
+
+    combined = activities._combine_results(
+        SummarizeInput(title="Sitzung", documents=[]), results, False
+    )
+
+    assert len(combined.summary.highlights) == 4
+    assert (
+        combined.summary.highlights[0].text
+        == "Haushalt und Bebauungsplan mit 330.000 €"
+    )
+    assert activities._highlight_score(
+        KeyPoint(title="Beschluss", text="Der Ausschuss beschließt die Vorlage")
+    ) > activities._highlight_score(
+        KeyPoint(title="Information", text="Allgemeine Information")
+    )
+
+
 @pytest.mark.asyncio
 async def test_summarize_documents_runs_sequential_batches(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    calls: list[tuple[int, int, int]] = []
+    calls: list[tuple[int, str]] = []
 
     async def fake_batch(
         input: SummarizeInput,
         documents: list[SourceDocument],
         max_tokens: int,
-        batch_index: int,
-        batch_count: int,
     ) -> SummaryResult:
-        calls.append((max_tokens, batch_index, batch_count))
-        return make_result(f"Block {batch_index}", 100, 50)
+        calls.append((max_tokens, documents[0].id))
+        return make_result(f"Block {len(calls)}", 100, 50)
 
     monkeypatch.setattr(activities, "_summarize_batch", fake_batch)
     input = SummarizeInput(
@@ -117,7 +167,7 @@ async def test_summarize_documents_runs_sequential_batches(
 
     result = await activities.summarize_documents(input)
 
-    assert calls == [(25_000, 1, 2), (49_950, 2, 2)]
+    assert calls == [(25_000, "a"), (49_950, "b")]
     assert result.input_tokens == 200
     assert result.output_tokens == 100
     assert result.summary.title == "Block 1"
@@ -170,7 +220,148 @@ async def test_truncated_batch_output_has_a_clear_error(
             SummarizeInput(title="Sitzung", documents=[]),
             [make_document("a", 10)],
             1_000,
-            1,
-            1,
         )
     assert "ratsmonitor_batch_output_truncated" in str(caught.value)
+
+
+def test_summary_cache_key_is_deterministic_and_content_sensitive() -> None:
+    payload = [
+        {"url": "https://ratsinfo.erlangen.de/vo0050.asp?__kvonr=1", "text": "A"}
+    ]
+    first = summary_cache_key("Sitzung", [], payload, 1_000, "Prompt")
+    second = summary_cache_key("Sitzung", [], payload, 1_000, "Prompt")
+    changed_tokens = summary_cache_key("Sitzung", [], payload, 2_000, "Prompt")
+    changed_text = summary_cache_key(
+        "Sitzung", [], [{**payload[0], "text": "B"}], 1_000, "Prompt"
+    )
+
+    assert first == second
+    assert first[0] != changed_tokens[0]
+    assert first[1] == changed_tokens[1]
+    assert first[0] != changed_text[0]
+    assert first[1] != changed_text[1]
+
+
+@pytest.mark.asyncio
+async def test_cache_hit_has_no_new_token_usage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cached = make_result("Cache", 123, 45)
+
+    async def get_cache(key: str) -> SummaryResult:
+        return cached
+
+    def fail_client() -> None:
+        raise AssertionError("Bei einem Cache-Treffer darf kein Modellaufruf starten")
+
+    monkeypatch.setattr(activities, "get_cached_summary", get_cache)
+    monkeypatch.setattr(activities, "get_mistral_client", fail_client)
+
+    result = await activities._summarize_batch(
+        SummarizeInput(title="Sitzung", documents=[]),
+        [make_document("a", 10)],
+        1_000,
+    )
+
+    assert result.input_tokens == 0
+    assert result.output_tokens == 0
+    assert result.cache_hit is True
+    assert result.cache_hits == 1
+    assert result.cached_input_tokens == 123
+    assert result.cached_output_tokens == 45
+
+
+def fake_model_client(summary: ReportSummary) -> SimpleNamespace:
+    class Chat:
+        async def complete_async(self, **kwargs: object) -> object:
+            return SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        finish_reason="stop",
+                        message=SimpleNamespace(content=summary.model_dump_json()),
+                    )
+                ],
+                usage=SimpleNamespace(prompt_tokens=123, completion_tokens=45),
+            )
+
+    return SimpleNamespace(chat=Chat())
+
+
+@pytest.mark.asyncio
+async def test_successful_batch_is_stored_in_cache(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    summary = ReportSummary(title="Neu", overview="Kurze Übersicht")
+    stored: list[tuple[str, str, SummaryResult]] = []
+
+    async def store(key: str, content_hash: str, result: SummaryResult) -> None:
+        stored.append((key, content_hash, result))
+
+    monkeypatch.setattr(
+        activities, "get_mistral_client", lambda: fake_model_client(summary)
+    )
+    monkeypatch.setattr(activities, "store_cached_summary", store)
+
+    result = await activities._summarize_batch(
+        SummarizeInput(title="Sitzung", documents=[]),
+        [make_document("a", 10)],
+        1_000,
+    )
+
+    assert result.input_tokens == 123
+    assert result.output_tokens == 45
+    assert len(stored) == 1
+    assert stored[0][2].cache_hit is False
+    assert stored[0][2].input_tokens == 123
+
+
+@pytest.mark.asyncio
+async def test_cache_read_failure_preserves_model_summary(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    summary = ReportSummary(title="Neu", overview="Kurze Übersicht")
+
+    async def fail_read(key: str) -> None:
+        raise RuntimeError("Cache nicht erreichbar")
+
+    monkeypatch.setattr(activities, "get_cached_summary", fail_read)
+    monkeypatch.setattr(
+        activities, "get_mistral_client", lambda: fake_model_client(summary)
+    )
+
+    result = await activities._summarize_batch(
+        SummarizeInput(title="Sitzung", documents=[]),
+        [make_document("a", 10)],
+        1_000,
+    )
+
+    assert result.summary.title == "Neu"
+    assert result.input_tokens == 123
+    assert result.output_tokens == 45
+    assert any("ohne Cache" in warning for warning in result.warnings)
+
+
+@pytest.mark.asyncio
+async def test_cache_write_failure_preserves_model_summary(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    summary = ReportSummary(title="Neu", overview="Kurze Übersicht")
+
+    async def fail_write(key: str, content_hash: str, result: SummaryResult) -> None:
+        raise RuntimeError("Cache nicht erreichbar")
+
+    monkeypatch.setattr(activities, "store_cached_summary", fail_write)
+    monkeypatch.setattr(
+        activities, "get_mistral_client", lambda: fake_model_client(summary)
+    )
+
+    result = await activities._summarize_batch(
+        SummarizeInput(title="Sitzung", documents=[]),
+        [make_document("a", 10)],
+        1_000,
+    )
+
+    assert result.summary.title == "Neu"
+    assert result.input_tokens == 123
+    assert result.output_tokens == 45
+    assert any("konnte nicht im Dokument-Cache" in warning for warning in result.warnings)

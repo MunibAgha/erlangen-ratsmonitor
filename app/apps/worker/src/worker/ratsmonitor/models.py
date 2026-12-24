@@ -52,12 +52,26 @@ class PageContent(BaseModel):
     links: list[LinkTarget]
 
 
+class DocumentPage(BaseModel):
+    page: int = Field(ge=1, le=30)
+    start: int = Field(ge=0)
+    end: int = Field(ge=0)
+
+
+class SourceCitation(BaseModel):
+    url: str
+    quote: str = Field(min_length=1, max_length=1_000)
+    page: int | None = Field(default=None, ge=1, le=30)
+
+
 class SourceDocument(BaseModel):
     id: str
     title: str
     url: str
     kind: Literal["html", "pdf"]
     text: str = ""
+    pages: list[DocumentPage] = Field(default_factory=list)
+    offset: int = Field(default=0, ge=0)
     finance_score: int = 0
     planning_score: int = 0
     truncated: bool = False
@@ -72,6 +86,7 @@ class SourceMetadata(BaseModel):
     finance_score: int
     planning_score: int
     truncated: bool
+    page_count: int | None = None
     error: str | None = None
 
 
@@ -86,6 +101,7 @@ class KeyPoint(BaseModel):
     title: str
     text: str
     source_urls: list[str] = Field(default_factory=list)
+    citations: list[SourceCitation] = Field(default_factory=list, max_length=3)
 
 
 class FinancePoint(KeyPoint):
@@ -104,6 +120,7 @@ class MapLocationDraft(BaseModel):
         "sonstiges"
     )
     source_urls: list[str] = Field(default_factory=list)
+    citations: list[SourceCitation] = Field(default_factory=list, max_length=3)
 
 
 class MapLocation(MapLocationDraft):
@@ -126,6 +143,7 @@ class GeocodeResult(BaseModel):
 class ReportSummary(BaseModel):
     title: str
     overview: str
+    highlights: list[KeyPoint] = Field(default_factory=list, max_length=4)
     key_points: list[KeyPoint] = Field(default_factory=list)
     finance: list[FinancePoint] = Field(default_factory=list)
     planning: list[PlanningPoint] = Field(default_factory=list)
@@ -148,6 +166,10 @@ class SummaryResult(BaseModel):
     input_tokens: int
     output_tokens: int
     tokens_estimated: bool = False
+    cache_hit: bool = False
+    cache_hits: int = 0
+    cached_input_tokens: int = 0
+    cached_output_tokens: int = 0
     warnings: list[str] = Field(default_factory=list)
 
 
@@ -157,6 +179,9 @@ class TokenUsage(BaseModel):
     input_budget: int = INPUT_TOKEN_BUDGET
     output_budget: int = OUTPUT_TOKEN_BUDGET
     tokens_estimated: bool = False
+    cache_hits: int = 0
+    cached_input_tokens: int = 0
+    cached_output_tokens: int = 0
 
 
 class ReportResult(BaseModel):

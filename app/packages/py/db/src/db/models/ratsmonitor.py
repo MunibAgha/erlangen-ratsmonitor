@@ -28,6 +28,24 @@ class ReportRow(SQLModel, table=True):
     )
 
 
+class DocumentCacheRow(SQLModel, table=True):
+    __tablename__ = "ratsmonitor_document_cache"
+
+    cache_key: str = Field(primary_key=True, max_length=64)
+    content_hash: str = Field(max_length=64, index=True)
+    result_json: str = Field(sa_column=Column(Text, nullable=False))
+    input_tokens: int = Field(default=0)
+    output_tokens: int = Field(default=0)
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+    updated_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+
+
 class GeocodeRow(SQLModel, table=True):
     __tablename__ = "ratsmonitor_geocodes"
 

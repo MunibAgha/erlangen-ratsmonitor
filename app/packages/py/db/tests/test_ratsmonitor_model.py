@@ -1,4 +1,4 @@
-from db.models.ratsmonitor import GeocodeRow, ReportRow
+from db.models.ratsmonitor import DocumentCacheRow, GeocodeRow, ReportRow
 from sqlmodel import SQLModel
 
 
@@ -25,3 +25,14 @@ def test_geocode_cache_is_registered_and_caches_negative_results() -> None:
     assert row.latitude is None
     assert row.longitude is None
     assert row.status == "unresolved"
+
+
+def test_document_cache_is_registered() -> None:
+    assert "ratsmonitor_document_cache" in SQLModel.metadata.tables
+    row = DocumentCacheRow(
+        cache_key="a" * 64,
+        content_hash="b" * 64,
+        result_json="{}",
+    )
+    assert row.input_tokens == 0
+    assert row.output_tokens == 0

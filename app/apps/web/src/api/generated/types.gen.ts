@@ -79,6 +79,10 @@ export type FinancePoint = {
      */
     amount?: string | null;
     /**
+     * Citations
+     */
+    citations?: Array<SourceCitation>;
+    /**
      * Source Urls
      */
     source_urls?: Array<string>;
@@ -127,6 +131,10 @@ export type HealthResponse = {
  */
 export type KeyPoint = {
     /**
+     * Citations
+     */
+    citations?: Array<SourceCitation>;
+    /**
      * Source Urls
      */
     source_urls?: Array<string>;
@@ -144,6 +152,10 @@ export type KeyPoint = {
  * MapLocation
  */
 export type MapLocation = {
+    /**
+     * Citations
+     */
+    citations?: Array<SourceCitation>;
     /**
      * Description
      */
@@ -191,6 +203,10 @@ export type MapLocation = {
  */
 export type MapLocationDraft = {
     /**
+     * Citations
+     */
+    citations?: Array<SourceCitation>;
+    /**
      * Description
      */
     description: string;
@@ -216,6 +232,10 @@ export type MapLocationDraft = {
  * PlanningPoint
  */
 export type PlanningPoint = {
+    /**
+     * Citations
+     */
+    citations?: Array<SourceCitation>;
     /**
      * Significance
      */
@@ -344,6 +364,10 @@ export type ReportSummary = {
      */
     finance?: Array<FinancePoint>;
     /**
+     * Highlights
+     */
+    highlights?: Array<KeyPoint>;
+    /**
      * Key Points
      */
     key_points?: Array<KeyPoint>;
@@ -374,6 +398,24 @@ export type ReportSummary = {
 };
 
 /**
+ * SourceCitation
+ */
+export type SourceCitation = {
+    /**
+     * Page
+     */
+    page?: number | null;
+    /**
+     * Quote
+     */
+    quote: string;
+    /**
+     * Url
+     */
+    url: string;
+};
+
+/**
  * SourceMetadata
  */
 export type SourceMetadata = {
@@ -393,6 +435,10 @@ export type SourceMetadata = {
      * Kind
      */
     kind: 'html' | 'pdf';
+    /**
+     * Page Count
+     */
+    page_count?: number | null;
     /**
      * Planning Score
      */
@@ -415,6 +461,18 @@ export type SourceMetadata = {
  * TokenUsage
  */
 export type TokenUsage = {
+    /**
+     * Cache Hits
+     */
+    cache_hits?: number;
+    /**
+     * Cached Input Tokens
+     */
+    cached_input_tokens?: number;
+    /**
+     * Cached Output Tokens
+     */
+    cached_output_tokens?: number;
     /**
      * Input Budget
      */

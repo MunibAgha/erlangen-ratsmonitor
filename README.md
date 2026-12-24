@@ -14,14 +14,17 @@ Die Oberfläche verwendet Ultramarin, Zinnober und Alabaster sowie Archivo und S
 - Ausschließlich öffentlicher HTTPS-Zugriff auf `ratsinfo.erlangen.de`
 - Kanonisierung von SessionNet-Linkvarianten und Entfernung exakter Dokumentduplikate
 - HTML- und Text-PDF-Verarbeitung mit `pypdf`; OCR ist deaktiviert und bildbasierte PDFs werden gekennzeichnet
-- Strukturierte Zusammenfassung mit Mistral 5 Flash und validierten Quellen-URLs
-- Aufklappbare Kurzübersicht mit einzelnen Sätzen statt eines zusammenhängenden Fließtextblocks
-- Interaktive Erlangen-Karte mit lokaler Vektorgrafik, Status-/Quellen-/Textfiltern, Ortsliste, Popups und gruppierten Themen-Markern; Markierungen sind Dokumentthemen, nicht automatisch bestätigte Baustellen oder Sperrungen
+- Strukturierte Zusammenfassung mit Mistral 5 Flash, vier modellseitig erzeugten Highlights und validierten Quellen-URLs; ältere Berichte nutzen weiterhin die Satz-Fallback-Ansicht
+- Aufklappbare Belegstellen mit wörtlichen Zitaten und geprüften PDF-Seitenlinks
+- Versionierter Dokument-Cache für erfolgreiche Zusammenfassungsblöcke; Cache-Treffer verbrauchen keine neuen Modell-Tokens und werden separat ausgewiesen
+- Interaktive Erlangen-Karte mit lazy geladener lokaler Vektorgrafik, Status-/Quellen-/Textfiltern, Ortsliste, Popups und gruppierten Themen-Markern; Markierungen sind Dokumentthemen, nicht automatisch bestätigte Baustellen oder Sperrungen
 - Stadtratskalender direkt aus Ratsinfo mit Monatsnavigation, Originalterminen und direktem Start einer Zusammenfassung
 - Stapelverarbeitung langer Sitzungen in Blöcken von höchstens 8.000 Zeichen, damit alle ausgewählten Dokumente verarbeitet werden können
 - Harte Gesamtlimits von 300.000 Input- und 50.000 Output-Token pro Lauf über alle Stapel; Kürzungen und ausgelassene Dokumente werden angezeigt
-- Postgres-Speicherung von Status, Ergebnis, Quellenmetadaten, Token-Verbrauch und Geocoding-Cache
+- Postgres-Speicherung von Status, Ergebnis, Quellenmetadaten, Token-Verbrauch, Geocoding-Cache und Dokument-Cache
 - Manuelle Workflows mit `on_behalf_of=True`: Modellaufrufe laufen über die angemeldete Mistral-Identität und deren Abo-Kontingent
+
+Der Dokument-Cache verwendet einen internen SHA256-Schlüssel aus Modell, Promptversion, Dokumentinhalt und Ausgabebudget. Erfolgreiche Blöcke werden 30 Tage in Postgres gehalten; bei einem Treffer werden die ursprünglich vermiedenen Input- und Output-Tokens getrennt vom tatsächlichen Neuverbrauch angezeigt. Es wird kein API-`prompt_cache_key` gesetzt.
 
 Für die Geocodierung werden ausschließlich öffentliche Straßen- und Ortsnamen aus den Ratsunterlagen an [Photon](https://photon.komoot.io/) gesendet. Pro Bericht sind höchstens acht neue Geocoding-Anfragen mit mindestens 1,1 Sekunden Abstand vorgesehen; positive und negative Treffer werden 30 Tage in Postgres zwischengespeichert. Mehrdeutige Treffer und Orte außerhalb des geprüften Erlanger Bereichs bleiben ohne Marker. Personenbezogene Daten aus Dokumenten werden nicht an Photon gesendet.
 
@@ -52,7 +55,7 @@ cd app
 bun run install-all
 ```
 
-Nach einem Update mit einer neuen Datenbankmigration Docker Desktop und anschließend `mistral dev` neu starten. Beim Start wird auch die Migration `ratsmonitor_0002` für den Geocoding-Cache angewendet; die bisherige `.env` kann unverändert bleiben.
+Nach einem Update mit einer neuen Datenbankmigration Docker Desktop und anschließend `mistral dev` neu starten. Beim Start werden die Migrationen `ratsmonitor_0002` für den Geocoding-Cache und `ratsmonitor_0003` für den Dokument-Cache angewendet; die bisherige `.env` kann unverändert bleiben.
 
 Nach einem Merge kann statt `gh pr checkout 1` der `main`-Branch verwendet werden.
 

@@ -124,6 +124,14 @@
             ],
             "title": "Amount"
           },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/SourceCitation"
+            },
+            "maxItems": 3,
+            "title": "Citations",
+            "type": "array"
+          },
           "source_urls": {
             "items": {
               "type": "string"
@@ -198,6 +206,14 @@
       },
       "KeyPoint": {
         "properties": {
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/SourceCitation"
+            },
+            "maxItems": 3,
+            "title": "Citations",
+            "type": "array"
+          },
           "source_urls": {
             "items": {
               "type": "string"
@@ -223,6 +239,14 @@
       },
       "MapLocation": {
         "properties": {
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/SourceCitation"
+            },
+            "maxItems": 3,
+            "title": "Citations",
+            "type": "array"
+          },
           "description": {
             "maxLength": 2000,
             "minLength": 1,
@@ -324,6 +348,14 @@
       },
       "MapLocationDraft": {
         "properties": {
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/SourceCitation"
+            },
+            "maxItems": 3,
+            "title": "Citations",
+            "type": "array"
+          },
           "description": {
             "maxLength": 2000,
             "minLength": 1,
@@ -372,6 +404,14 @@
       },
       "PlanningPoint": {
         "properties": {
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/SourceCitation"
+            },
+            "maxItems": 3,
+            "title": "Citations",
+            "type": "array"
+          },
           "significance": {
             "default": "mittel",
             "enum": [
@@ -587,6 +627,14 @@
             "title": "Finance",
             "type": "array"
           },
+          "highlights": {
+            "items": {
+              "$ref": "#/components/schemas/KeyPoint"
+            },
+            "maxItems": 4,
+            "title": "Highlights",
+            "type": "array"
+          },
           "key_points": {
             "items": {
               "$ref": "#/components/schemas/KeyPoint"
@@ -639,6 +687,39 @@
         "title": "ReportSummary",
         "type": "object"
       },
+      "SourceCitation": {
+        "properties": {
+          "page": {
+            "anyOf": [
+              {
+                "maximum": 30.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "quote": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Quote",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "quote"
+        ],
+        "title": "SourceCitation",
+        "type": "object"
+      },
       "SourceMetadata": {
         "properties": {
           "error": {
@@ -667,6 +748,17 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "page_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Count"
           },
           "planning_score": {
             "title": "Planning Score",
@@ -699,6 +791,21 @@
       },
       "TokenUsage": {
         "properties": {
+          "cache_hits": {
+            "default": 0,
+            "title": "Cache Hits",
+            "type": "integer"
+          },
+          "cached_input_tokens": {
+            "default": 0,
+            "title": "Cached Input Tokens",
+            "type": "integer"
+          },
+          "cached_output_tokens": {
+            "default": 0,
+            "title": "Cached Output Tokens",
+            "type": "integer"
+          },
           "input_budget": {
             "default": 300000,
             "title": "Input Budget",
