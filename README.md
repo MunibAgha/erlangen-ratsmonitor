@@ -32,15 +32,44 @@ Das Mistral-App-Projekt liegt in [`app/`](app/):
 
 ## Lokal starten
 
-Voraussetzungen: die aktuelle Mistral-CLI, Bun, uv und eine Anmeldung bei Mistral. Für Postgres wird ein laufender Docker-Daemon benötigt.
+Voraussetzungen: GitHub CLI (`gh`), aktuelle Mistral-CLI, Bun, uv und Docker Desktop. Starte Docker vor `mistral dev`.
+
+Klone das Repository und checke den zu prüfenden Stand aus. Für den aktuellen Pull Request:
 
 ```bash
+gh repo clone MunibAgha/erlangen-ratsmonitor
+cd erlangen-ratsmonitor
+gh pr checkout 1
 cd app
 bun run install-all
+```
+
+Nach einem Merge kann statt `gh pr checkout 1` der `main`-Branch verwendet werden.
+
+### `.env` nach einem frischen Klon anlegen
+
+`.env` ist in `.gitignore` eingetragen und fehlt deshalb nach einem frischen Klon. Der Worker benötigt die Datei für seine Registrierung und die Modellaufrufe. Erstelle unter [Studio → API Keys](https://console.mistral.ai/home?profile_dialog=api-keys) einen **persönlichen Studio-Key** für den Workspace `Default Workspace`, keinen Service-Account-Key. Der Key ist geheim und darf nicht committed oder weitergegeben werden.
+
+Lege im Verzeichnis `app` die Datei `.env` an, beispielsweise mit `nano .env`:
+
+```dotenv
+APP_NAME=erlangen-ratsmonitor
+DEPLOYMENT_NAME=erlangen-ratsmonitor-worker
+MISTRAL_API_KEY=DEIN_PERSOENLICHER_API_KEY
+MISTRAL_BASE_URL=https://api.mistral.ai
+MISTRAL_SECRETS_ENABLED=false
+```
+
+Bei mehreren lokalen Installationen sollte jede eine eigene `DEPLOYMENT_NAME` verwenden. Starte danach die Anwendung:
+
+```bash
+mistral login
 mistral dev
 ```
 
-Die CLI ist in dieser Session bereits auf die Organisation `Munib Agha` und den Workspace `Default Workspace` eingestellt. `.env` wird nicht committed.
+Die CLI zeigt die lokale URL an. Für OBO ist ein hardened Deployment erforderlich; bei einer neuen lokalen Deployment-Bezeichnung wird es durch die erste Registrierung eines berechtigten persönlichen Keys automatisch angelegt.
+
+Bei einem `404` für `/v1/workflows/ratsmonitor_summarize/execute` zuerst prüfen, ob `.env` vorhanden ist und der Worker `ratsmonitor_summarize` ohne Authentifizierungsfehler registriert. Die allgemeine Fehlermeldung im Browser allein enthält die Ursache nicht.
 
 ## Checks
 
