@@ -2,7 +2,7 @@ import { useRouteContext } from "@tanstack/react-router";
 import { createIsomorphicFn } from "@tanstack/react-start";
 
 /** Shown when nothing names the app (a bare shell, or a test run). */
-export const DEFAULT_APP_NAME = "App Name";
+export const DEFAULT_APP_NAME = "Erlangen Ratsmonitor";
 
 const SLUG = /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/u;
 
@@ -40,7 +40,7 @@ export const resolveAppName = createIsomorphicFn()
   .server(() =>
     process.env.APP_NAME === undefined || process.env.APP_NAME === ""
       ? BUILT_APP_NAME
-      : displayAppName(process.env.APP_NAME)
+      : displayAppName(process.env.APP_NAME),
   )
   .client(() => BUILT_APP_NAME);
 

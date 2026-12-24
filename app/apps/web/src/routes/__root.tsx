@@ -1,16 +1,11 @@
 import { TanStackDevtools } from "@tanstack/react-devtools";
 import type { QueryClient } from "@tanstack/react-query";
 import { ReactQueryDevtoolsPanel } from "@tanstack/react-query-devtools";
-import {
-  HeadContent,
-  Scripts,
-  createRootRouteWithContext,
-} from "@tanstack/react-router";
+import { HeadContent, Scripts, createRootRouteWithContext } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import type { ReactNode } from "react";
 
 import { DEFAULT_APP_NAME } from "@/app-name";
-import { useRootTexts } from "@/root-screens";
 import { contributedRootScreens } from "@/root-screens-source";
 import { WEB_APP_BACKGROUND, WEB_APP_MANIFEST_PATH } from "@/web-app-manifest";
 
@@ -24,20 +19,9 @@ export interface RouterContext {
   appName?: string;
 }
 
-/**
- * The HTML document. Layout belongs in a layout route, not here: wrap pages in a pathless
- * `routes/_<name>.tsx` so a page can opt out of it by living outside that directory.
- *
- * It renders in the root screens' language and direction (`root-screens.tsx`), so the server's
- * document already says which language it is in. `suppressHydrationWarning` covers attributes a
- * script sets on `<html>` before React hydrates, such as the theme class. The TanStack devtools
- * (router and query panels) render only under the dev server: `vp build` strips them.
- */
 const RootDocument = ({ children }: { children: ReactNode }) => {
-  const { lang, dir } = useRootTexts();
-
   return (
-    <html lang={lang} dir={dir} suppressHydrationWarning>
+    <html lang="de" dir="ltr" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>

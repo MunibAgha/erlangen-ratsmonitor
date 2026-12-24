@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { HealthData, HealthResponses } from './types.gen';
+import type { CreateRatsmonitorReportData, CreateRatsmonitorReportErrors, CreateRatsmonitorReportResponses, GetRatsmonitorReportData, GetRatsmonitorReportErrors, GetRatsmonitorReportResponses, HealthData, HealthResponses, ListRatsmonitorReportsData, ListRatsmonitorReportsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -25,3 +25,25 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  * service answers. ``degraded`` when one does not; the response is 200 either way.
  */
 export const health = <ThrowOnError extends boolean = false>(options?: Options<HealthData, ThrowOnError>): RequestResult<HealthResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HealthResponses, unknown, ThrowOnError>({ url: '/api/health', ...options });
+
+/**
+ * List Ratsmonitor Reports
+ */
+export const listRatsmonitorReports = <ThrowOnError extends boolean = false>(options?: Options<ListRatsmonitorReportsData, ThrowOnError>): RequestResult<ListRatsmonitorReportsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListRatsmonitorReportsResponses, unknown, ThrowOnError>({ url: '/api/v1/reports', ...options });
+
+/**
+ * Create Ratsmonitor Report
+ */
+export const createRatsmonitorReport = <ThrowOnError extends boolean = false>(options: Options<CreateRatsmonitorReportData, ThrowOnError>): RequestResult<CreateRatsmonitorReportResponses, CreateRatsmonitorReportErrors, ThrowOnError> => (options.client ?? client).post<CreateRatsmonitorReportResponses, CreateRatsmonitorReportErrors, ThrowOnError>({
+    url: '/api/v1/reports',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Ratsmonitor Report
+ */
+export const getRatsmonitorReport = <ThrowOnError extends boolean = false>(options: Options<GetRatsmonitorReportData, ThrowOnError>): RequestResult<GetRatsmonitorReportResponses, GetRatsmonitorReportErrors, ThrowOnError> => (options.client ?? client).get<GetRatsmonitorReportResponses, GetRatsmonitorReportErrors, ThrowOnError>({ url: '/api/v1/reports/{report_id}', ...options });

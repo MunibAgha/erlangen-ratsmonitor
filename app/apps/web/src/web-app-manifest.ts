@@ -2,7 +2,7 @@
 export const WEB_APP_MANIFEST_PATH = "/manifest.webmanifest";
 
 /** The color around the icons and behind the app while it opens. */
-export const WEB_APP_BACKGROUND = "#ffffff";
+export const WEB_APP_BACKGROUND = "#FFF4E2";
 
 /**
  * The web app manifest: what people install, in a window of its own on a computer or on a phone's
@@ -13,10 +13,7 @@ export const WEB_APP_BACKGROUND = "#ffffff";
  * so it only accepts icons that travel inside it. The manifest route passes them in, so the root
  * route, which reads the constants above, does not ship them to the browser.
  */
-export const webAppManifest = (
-  appName: string,
-  icons: { icon192: string; icon512: string }
-) => ({
+export const webAppManifest = (appName: string, icons: { icon192: string; icon512: string }) => ({
   id: "/",
   name: appName,
   short_name: appName,

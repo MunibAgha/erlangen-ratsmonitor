@@ -19,6 +19,38 @@ export type DependencyStatus = {
 };
 
 /**
+ * FinancePoint
+ */
+export type FinancePoint = {
+    /**
+     * Amount
+     */
+    amount?: string | null;
+    /**
+     * Source Urls
+     */
+    source_urls?: Array<string>;
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
+ * HTTPValidationError
+ */
+export type HttpValidationError = {
+    /**
+     * Detail
+     */
+    detail?: Array<ValidationError>;
+};
+
+/**
  * HealthResponse
  */
 export type HealthResponse = {
@@ -38,6 +70,269 @@ export type HealthResponse = {
     status: 'ok' | 'degraded';
 };
 
+/**
+ * KeyPoint
+ */
+export type KeyPoint = {
+    /**
+     * Source Urls
+     */
+    source_urls?: Array<string>;
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
+ * PlanningPoint
+ */
+export type PlanningPoint = {
+    /**
+     * Significance
+     */
+    significance?: 'hoch' | 'mittel' | 'niedrig';
+    /**
+     * Source Urls
+     */
+    source_urls?: Array<string>;
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
+ * ReportRequest
+ */
+export type ReportRequest = {
+    /**
+     * Url
+     */
+    url: string;
+};
+
+/**
+ * ReportResponse
+ */
+export type ReportResponse = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Error
+     */
+    error?: string | null;
+    /**
+     * Execution Id
+     */
+    execution_id?: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Input Tokens
+     */
+    input_tokens: number;
+    /**
+     * Omitted Documents
+     */
+    omitted_documents: number;
+    /**
+     * Output Tokens
+     */
+    output_tokens: number;
+    result?: ReportResult | null;
+    /**
+     * Source Url
+     */
+    source_url: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Title
+     */
+    title?: string | null;
+    /**
+     * Tokens Estimated
+     */
+    tokens_estimated: boolean;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * ReportResult
+ */
+export type ReportResult = {
+    /**
+     * Omitted Documents
+     */
+    omitted_documents?: number;
+    /**
+     * Request Url
+     */
+    request_url: string;
+    /**
+     * Sources
+     */
+    sources: Array<SourceMetadata>;
+    summary: ReportSummary;
+    /**
+     * Title
+     */
+    title: string;
+    usage: TokenUsage;
+    /**
+     * Warnings
+     */
+    warnings?: Array<string>;
+};
+
+/**
+ * ReportSummary
+ */
+export type ReportSummary = {
+    /**
+     * Decisions
+     */
+    decisions?: Array<KeyPoint>;
+    /**
+     * Finance
+     */
+    finance?: Array<FinancePoint>;
+    /**
+     * Key Points
+     */
+    key_points?: Array<KeyPoint>;
+    /**
+     * Open Points
+     */
+    open_points?: Array<KeyPoint>;
+    /**
+     * Overview
+     */
+    overview: string;
+    /**
+     * Planning
+     */
+    planning?: Array<PlanningPoint>;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Warnings
+     */
+    warnings?: Array<string>;
+};
+
+/**
+ * SourceMetadata
+ */
+export type SourceMetadata = {
+    /**
+     * Error
+     */
+    error?: string | null;
+    /**
+     * Finance Score
+     */
+    finance_score: number;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Kind
+     */
+    kind: 'html' | 'pdf';
+    /**
+     * Planning Score
+     */
+    planning_score: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Truncated
+     */
+    truncated: boolean;
+    /**
+     * Url
+     */
+    url: string;
+};
+
+/**
+ * TokenUsage
+ */
+export type TokenUsage = {
+    /**
+     * Input Budget
+     */
+    input_budget?: number;
+    /**
+     * Input Tokens
+     */
+    input_tokens: number;
+    /**
+     * Output Budget
+     */
+    output_budget?: number;
+    /**
+     * Output Tokens
+     */
+    output_tokens: number;
+    /**
+     * Tokens Estimated
+     */
+    tokens_estimated?: boolean;
+};
+
+/**
+ * ValidationError
+ */
+export type ValidationError = {
+    /**
+     * Context
+     */
+    ctx?: {
+        [key: string]: unknown;
+    };
+    /**
+     * Input
+     */
+    input?: unknown;
+    /**
+     * Location
+     */
+    loc: Array<string | number>;
+    /**
+     * Message
+     */
+    msg: string;
+    /**
+     * Error Type
+     */
+    type: string;
+};
+
 export type HealthData = {
     body?: never;
     path?: never;
@@ -53,3 +348,76 @@ export type HealthResponses = {
 };
 
 export type HealthResponse2 = HealthResponses[keyof HealthResponses];
+
+export type ListRatsmonitorReportsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/reports';
+};
+
+export type ListRatsmonitorReportsResponses = {
+    /**
+     * Response List Ratsmonitor Reports
+     *
+     * Successful Response
+     */
+    200: Array<ReportResponse>;
+};
+
+export type ListRatsmonitorReportsResponse = ListRatsmonitorReportsResponses[keyof ListRatsmonitorReportsResponses];
+
+export type CreateRatsmonitorReportData = {
+    body: ReportRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/reports';
+};
+
+export type CreateRatsmonitorReportErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateRatsmonitorReportError = CreateRatsmonitorReportErrors[keyof CreateRatsmonitorReportErrors];
+
+export type CreateRatsmonitorReportResponses = {
+    /**
+     * Successful Response
+     */
+    202: ReportResponse;
+};
+
+export type CreateRatsmonitorReportResponse = CreateRatsmonitorReportResponses[keyof CreateRatsmonitorReportResponses];
+
+export type GetRatsmonitorReportData = {
+    body?: never;
+    path: {
+        /**
+         * Report Id
+         */
+        report_id: string;
+    };
+    query?: never;
+    url: '/api/v1/reports/{report_id}';
+};
+
+export type GetRatsmonitorReportErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetRatsmonitorReportError = GetRatsmonitorReportErrors[keyof GetRatsmonitorReportErrors];
+
+export type GetRatsmonitorReportResponses = {
+    /**
+     * Successful Response
+     */
+    200: ReportResponse;
+};
+
+export type GetRatsmonitorReportResponse = GetRatsmonitorReportResponses[keyof GetRatsmonitorReportResponses];

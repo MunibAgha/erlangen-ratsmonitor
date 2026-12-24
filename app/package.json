@@ -1,5 +1,5 @@
 {
-  "name": "app",
+  "name": "erlangen-ratsmonitor",
   "private": true,
   "workspaces": {
     "//packages": "Globs, never literals: every member is contributed by a capability, so the set has to follow selection. bun hard-errors on a listed path that does not exist (`error: Workspace not found \"apps/web\"`) but is happy with a glob matching nothing, and skips a matched directory with no package.json — which is what keeps the app's Python modules out.",

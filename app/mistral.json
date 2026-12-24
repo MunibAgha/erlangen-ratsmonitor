@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "kind": "app",
-  "name": "app",
+  "name": "erlangen-ratsmonitor",
   "deployment": {
     "organizationId": "b7028175-8b21-4294-bbf2-fc1fed97340d",
     "workspaceId": "8e44afec-e55b-451e-9cfe-3d0f3f587284"
