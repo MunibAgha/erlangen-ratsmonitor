@@ -167,12 +167,75 @@ async def test_summarize_documents_runs_sequential_batches(
 
     result = await activities.summarize_documents(input)
 
-    assert calls == [(25_000, "a"), (49_950, "b")]
+    assert calls == [(50_000, "a"), (49_950, "b")]
     assert result.input_tokens == 200
     assert result.output_tokens == 100
     assert result.summary.title == "Block 1"
     assert len(result.summary.key_points) == 1
     assert result.warnings.count("Import") == 1
+
+
+@pytest.mark.asyncio
+async def test_summarize_documents_reuses_unused_output_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    required_output = [6_000] * 8 + [500] * 3
+    calls: list[tuple[int, int]] = []
+
+    async def fake_batch(
+        input: SummarizeInput,
+        documents: list[SourceDocument],
+        max_tokens: int,
+    ) -> SummaryResult:
+        index = len(calls)
+        required = required_output[index]
+        calls.append((max_tokens, required))
+        if max_tokens < required:
+            raise workflows.WorkflowError(
+                "ratsmonitor_batch_output_truncated", non_retryable=True
+            )
+        return make_result(f"Block {index + 1}", 100, required)
+
+    monkeypatch.setattr(activities, "_summarize_batch", fake_batch)
+    input = SummarizeInput(
+        title="Sitzung",
+        documents=[make_document(str(index), 5_000) for index in range(11)],
+    )
+
+    result = await activities.summarize_documents(input)
+
+    assert len(calls) == 11
+    assert all(max_tokens >= required for max_tokens, required in calls)
+    assert calls[0][0] == 50_000
+    assert calls[-1][0] == 1_000
+    assert result.output_tokens == 49_500
+
+
+@pytest.mark.asyncio
+async def test_output_budget_is_not_exceeded_when_batch_uses_full_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[int] = []
+
+    async def fake_batch(
+        input: SummarizeInput,
+        documents: list[SourceDocument],
+        max_tokens: int,
+    ) -> SummaryResult:
+        calls.append(max_tokens)
+        return make_result("Block", 100, max_tokens)
+
+    monkeypatch.setattr(activities, "_summarize_batch", fake_batch)
+    input = SummarizeInput(
+        title="Sitzung",
+        documents=[make_document("a", 5_000), make_document("b", 5_000)],
+    )
+
+    with pytest.raises(workflows.WorkflowError) as caught:
+        await activities.summarize_documents(input)
+
+    assert "ratsmonitor_output_token_budget_exceeded" in str(caught.value)
+    assert calls == [50_000]
 
 
 @pytest.mark.asyncio
@@ -228,16 +291,13 @@ def test_summary_cache_key_is_deterministic_and_content_sensitive() -> None:
     payload = [
         {"url": "https://ratsinfo.erlangen.de/vo0050.asp?__kvonr=1", "text": "A"}
     ]
-    first = summary_cache_key("Sitzung", [], payload, 1_000, "Prompt")
-    second = summary_cache_key("Sitzung", [], payload, 1_000, "Prompt")
-    changed_tokens = summary_cache_key("Sitzung", [], payload, 2_000, "Prompt")
+    first = summary_cache_key("Sitzung", [], payload, "Prompt")
+    second = summary_cache_key("Sitzung", [], payload, "Prompt")
     changed_text = summary_cache_key(
-        "Sitzung", [], [{**payload[0], "text": "B"}], 1_000, "Prompt"
+        "Sitzung", [], [{**payload[0], "text": "B"}], "Prompt"
     )
 
     assert first == second
-    assert first[0] != changed_tokens[0]
-    assert first[1] == changed_tokens[1]
     assert first[0] != changed_text[0]
     assert first[1] != changed_text[1]
 
@@ -285,6 +345,29 @@ def fake_model_client(summary: ReportSummary) -> SimpleNamespace:
             )
 
     return SimpleNamespace(chat=Chat())
+
+
+@pytest.mark.asyncio
+async def test_cache_key_ignores_request_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    keys: list[str] = []
+
+    async def get_cache(key: str) -> None:
+        keys.append(key)
+
+    monkeypatch.setattr(activities, "get_cached_summary", get_cache)
+    monkeypatch.setattr(
+        activities,
+        "get_mistral_client",
+        lambda: fake_model_client(ReportSummary(title="Neu", overview="Übersicht")),
+    )
+    input = SummarizeInput(title="Sitzung", documents=[])
+    document = make_document("a", 10)
+
+    await activities._summarize_batch(input, [document], 1_000)
+    await activities._summarize_batch(input, [document], 2_000)
+
+    assert len(keys) == 2
+    assert keys[0] == keys[1]
 
 
 @pytest.mark.asyncio
@@ -364,4 +447,6 @@ async def test_cache_write_failure_preserves_model_summary(
     assert result.summary.title == "Neu"
     assert result.input_tokens == 123
     assert result.output_tokens == 45
-    assert any("konnte nicht im Dokument-Cache" in warning for warning in result.warnings)
+    assert any(
+        "konnte nicht im Dokument-Cache" in warning for warning in result.warnings
+    )

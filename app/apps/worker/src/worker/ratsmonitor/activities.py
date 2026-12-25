@@ -434,7 +434,7 @@ async def _summarize_batch(
         for document in documents
     ]
     cache_key, content_hash = summary_cache_key(
-        input.title, input.warnings, payload, max_tokens, _SYSTEM_PROMPT
+        input.title, input.warnings, payload, _SYSTEM_PROMPT
     )
     cache_warnings: list[str] = []
     try:
@@ -659,9 +659,9 @@ async def summarize_documents(input: SummarizeInput) -> SummaryResult:
     results: list[SummaryResult] = []
     input_used = 0
     output_used = 0
-    for index, batch in enumerate(batches):
+    for batch in batches:
         remaining_output = OUTPUT_TOKEN_BUDGET - output_used
-        max_tokens = remaining_output // (len(batches) - index)
+        max_tokens = remaining_output
         if max_tokens < MIN_BATCH_OUTPUT_TOKENS:
             raise workflows.WorkflowError(
                 "ratsmonitor_output_token_budget_exceeded", non_retryable=True

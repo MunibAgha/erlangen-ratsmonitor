@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 from .models import SummaryResult
 
 CACHE_TTL = timedelta(days=30)
-CACHE_VERSION = 1
+CACHE_VERSION = 2
 
 
 def _digest(value: object) -> str:
@@ -19,7 +19,6 @@ def summary_cache_key(
     title: str,
     warnings: list[str],
     payload: list[dict[str, object]],
-    max_tokens: int,
     prompt: str,
 ) -> tuple[str, str]:
     content_hash = _digest(payload)
@@ -30,7 +29,6 @@ def summary_cache_key(
             "prompt": prompt,
             "title": title,
             "warnings": warnings,
-            "max_tokens": max_tokens,
             "documents": payload,
         }
     )

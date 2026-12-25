@@ -24,7 +24,7 @@ Die Oberfläche verwendet Ultramarin, Zinnober und Alabaster sowie Archivo und S
 - Postgres-Speicherung von Status, Ergebnis, Quellenmetadaten, Token-Verbrauch, Geocoding-Cache und Dokument-Cache
 - Manuelle Workflows mit `on_behalf_of=True`: Modellaufrufe laufen über die angemeldete Mistral-Identität und deren Abo-Kontingent
 
-Der Dokument-Cache verwendet einen internen SHA256-Schlüssel aus Modell, Promptversion, Dokumentinhalt und Ausgabebudget. Erfolgreiche Blöcke werden 30 Tage in Postgres gehalten; bei einem Treffer werden die ursprünglich vermiedenen Input- und Output-Tokens getrennt vom tatsächlichen Neuverbrauch angezeigt. Es wird kein API-`prompt_cache_key` gesetzt.
+Der Dokument-Cache verwendet einen internen SHA256-Schlüssel aus Modell, Promptversion und Dokumentinhalt; die jeweilige Request-Obergrenze ist nicht Teil des Schlüssels. Erfolgreiche Blöcke werden 30 Tage in Postgres gehalten; bei einem Treffer werden die ursprünglich vermiedenen Input- und Output-Tokens getrennt vom tatsächlichen Neuverbrauch angezeigt. Es wird kein API-`prompt_cache_key` gesetzt. Die Output-Obergrenze eines Blocks wird aus dem jeweils verbleibenden Gesamtbudget abgeleitet, sodass ungenutzte Tokens späteren Blöcken zur Verfügung stehen.
 
 Für die Geocodierung werden ausschließlich öffentliche Straßen- und Ortsnamen aus den Ratsunterlagen an [Photon](https://photon.komoot.io/) gesendet. Pro Bericht sind höchstens acht neue Geocoding-Anfragen mit mindestens 1,1 Sekunden Abstand vorgesehen; positive und negative Treffer werden 30 Tage in Postgres zwischengespeichert. Mehrdeutige Treffer und Orte außerhalb des geprüften Erlanger Bereichs bleiben ohne Marker. Personenbezogene Daten aus Dokumenten werden nicht an Photon gesendet.
 
