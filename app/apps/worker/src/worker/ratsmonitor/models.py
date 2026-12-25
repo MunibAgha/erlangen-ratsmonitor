@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -153,6 +153,57 @@ class ReportSummary(BaseModel):
         default_factory=list, max_length=MAX_MAP_LOCATIONS
     )
     warnings: list[str] = Field(default_factory=list)
+
+
+BatchUrl = Annotated[str, Field(min_length=1, max_length=2_048)]
+BatchWarning = Annotated[str, Field(min_length=1, max_length=300)]
+
+
+class BatchCitation(BaseModel):
+    url: BatchUrl
+    quote: str = Field(min_length=1, max_length=200)
+    page: int | None = Field(default=None, ge=1, le=30)
+
+
+class BatchKeyPoint(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    text: str = Field(min_length=1, max_length=300)
+    source_urls: list[BatchUrl] = Field(default_factory=list, max_length=1)
+    citations: list[BatchCitation] = Field(default_factory=list, max_length=1)
+
+
+class BatchFinancePoint(BatchKeyPoint):
+    amount: str | None = Field(default=None, max_length=100)
+
+
+class BatchPlanningPoint(BatchKeyPoint):
+    significance: Literal["hoch", "mittel", "niedrig"] = "mittel"
+
+
+class BatchMapLocationDraft(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    street: str = Field(min_length=1, max_length=200)
+    description: str = Field(min_length=1, max_length=300)
+    status: Literal["antrag", "vorplanung", "beschluss", "information", "sonstiges"] = (
+        "sonstiges"
+    )
+    source_urls: list[BatchUrl] = Field(default_factory=list, max_length=1)
+    citations: list[BatchCitation] = Field(default_factory=list, max_length=1)
+
+
+class BatchSummary(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    overview: str = Field(min_length=1, max_length=500)
+    highlights: list[BatchKeyPoint] = Field(default_factory=list, max_length=2)
+    key_points: list[BatchKeyPoint] = Field(default_factory=list, max_length=1)
+    finance: list[BatchFinancePoint] = Field(default_factory=list, max_length=1)
+    planning: list[BatchPlanningPoint] = Field(default_factory=list, max_length=1)
+    decisions: list[BatchKeyPoint] = Field(default_factory=list, max_length=1)
+    open_points: list[BatchKeyPoint] = Field(default_factory=list, max_length=1)
+    map_locations: list[BatchMapLocationDraft] = Field(
+        default_factory=list, max_length=1
+    )
+    warnings: list[BatchWarning] = Field(default_factory=list, max_length=1)
 
 
 class SummarizeInput(BaseModel):

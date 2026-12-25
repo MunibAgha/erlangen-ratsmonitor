@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 from .models import SummaryResult
 
 CACHE_TTL = timedelta(days=30)
-CACHE_VERSION = 2
+CACHE_VERSION = 3
 
 
 def _digest(value: object) -> str:

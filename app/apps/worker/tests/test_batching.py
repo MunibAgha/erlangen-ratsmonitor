@@ -2,9 +2,11 @@ from types import SimpleNamespace
 
 import mistralai.workflows as workflows
 import pytest
+from pydantic import ValidationError
 from worker.ratsmonitor import activities
 from worker.ratsmonitor.cache import summary_cache_key
 from worker.ratsmonitor.models import (
+    BatchSummary,
     KeyPoint,
     MapLocationDraft,
     ReportSummary,
@@ -71,12 +73,16 @@ def test_split_documents_preserves_all_text_and_limits_batches() -> None:
     batches, split = activities._split_documents(documents)
 
     assert split
-    assert len(batches) == 8
-    assert all(
-        sum(len(document.text) for document in batch)
-        <= activities.MODEL_BATCH_CHARACTERS
-        for batch in batches
-    )
+    assert len(batches) == 7
+    assert [sum(len(document.text) for document in batch) for batch in batches] == [
+        8_000,
+        8_000,
+        8_000,
+        8_000,
+        8_000,
+        8_000,
+        4_000,
+    ]
     for original in documents:
         reconstructed = "".join(
             document.text
@@ -92,6 +98,39 @@ def test_split_documents_preserves_all_text_and_limits_batches() -> None:
                         piece.text
                         == original.text[piece.offset : piece.offset + len(piece.text)]
                     )
+
+
+def test_split_documents_fills_reported_meeting_batches() -> None:
+    lengths = [
+        3_056,
+        4_881,
+        4_181,
+        3_426,
+        2_071,
+        4_128,
+        9_496,
+        5_568,
+        5_331,
+        1_662,
+        2_226,
+        0,
+        19_167,
+        5_118,
+    ]
+    documents = [
+        make_document(f"source-{index}", length)
+        for index, length in enumerate(lengths, start=1)
+    ]
+
+    batches, split = activities._split_documents(documents)
+
+    assert split
+    assert sum(lengths) == 70_311
+    assert len(batches) == 9
+    assert [sum(len(document.text) for document in batch) for batch in batches] == [
+        *([8_000] * 8),
+        6_311,
+    ]
 
 
 def test_combine_results_deduplicates_and_aggregates_usage() -> None:
@@ -167,7 +206,7 @@ async def test_summarize_documents_runs_sequential_batches(
 
     result = await activities.summarize_documents(input)
 
-    assert calls == [(50_000, "a"), (49_950, "b")]
+    assert calls == [(25_000, "a"), (49_950, "b")]
     assert result.input_tokens == 200
     assert result.output_tokens == 100
     assert result.summary.title == "Block 1"
@@ -179,7 +218,7 @@ async def test_summarize_documents_runs_sequential_batches(
 async def test_summarize_documents_reuses_unused_output_budget(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    required_output = [6_000] * 8 + [500] * 3
+    required_output = [4_000] * 8 + [500] * 3
     calls: list[tuple[int, int]] = []
 
     async def fake_batch(
@@ -199,20 +238,20 @@ async def test_summarize_documents_reuses_unused_output_budget(
     monkeypatch.setattr(activities, "_summarize_batch", fake_batch)
     input = SummarizeInput(
         title="Sitzung",
-        documents=[make_document(str(index), 5_000) for index in range(11)],
+        documents=[make_document(str(index), 8_000) for index in range(11)],
     )
 
     result = await activities.summarize_documents(input)
 
     assert len(calls) == 11
     assert all(max_tokens >= required for max_tokens, required in calls)
-    assert calls[0][0] == 50_000
-    assert calls[-1][0] == 1_000
-    assert result.output_tokens == 49_500
+    assert calls[0][0] == 4_545
+    assert calls[-1][0] == 17_000
+    assert result.output_tokens == 33_500
 
 
 @pytest.mark.asyncio
-async def test_output_budget_is_not_exceeded_when_batch_uses_full_cap(
+async def test_output_budget_is_reserved_for_later_batches(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls: list[int] = []
@@ -231,11 +270,10 @@ async def test_output_budget_is_not_exceeded_when_batch_uses_full_cap(
         documents=[make_document("a", 5_000), make_document("b", 5_000)],
     )
 
-    with pytest.raises(workflows.WorkflowError) as caught:
-        await activities.summarize_documents(input)
+    result = await activities.summarize_documents(input)
 
-    assert "ratsmonitor_output_token_budget_exceeded" in str(caught.value)
-    assert calls == [50_000]
+    assert calls == [25_000, 25_000]
+    assert result.output_tokens == 50_000
 
 
 @pytest.mark.asyncio
@@ -284,7 +322,42 @@ async def test_truncated_batch_output_has_a_clear_error(
             [make_document("a", 10)],
             1_000,
         )
-    assert "ratsmonitor_batch_output_truncated" in str(caught.value)
+    message = str(caught.value)
+    assert "ratsmonitor_batch_output_truncated" in message
+    assert "max_tokens=1000" in message
+    assert "input_tokens=10" in message
+    assert "output_tokens=20" in message
+
+
+def test_batch_summary_rejects_excessive_model_output() -> None:
+    point = {"title": "Punkt", "text": "Text", "source_urls": [], "citations": []}
+    with pytest.raises(ValidationError):
+        BatchSummary.model_validate(
+            {
+                "title": "Sitzung",
+                "overview": "Übersicht",
+                "key_points": [point, point],
+            }
+        )
+
+    with pytest.raises(ValidationError):
+        BatchSummary.model_validate(
+            {
+                "title": "Sitzung",
+                "overview": "Übersicht",
+                "highlights": [
+                    {
+                        **point,
+                        "citations": [
+                            {
+                                "url": "https://ratsinfo.erlangen.de/vo0050.asp?__kvonr=1",
+                                "quote": "x" * 201,
+                            }
+                        ],
+                    }
+                ],
+            }
+        )
 
 
 def test_summary_cache_key_is_deterministic_and_content_sensitive() -> None:

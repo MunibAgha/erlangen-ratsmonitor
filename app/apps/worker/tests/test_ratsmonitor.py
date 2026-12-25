@@ -283,6 +283,42 @@ def test_pdf_citation_page_is_checked_against_split_offsets() -> None:
     assert cleaned.highlights[0].citations[0].page == 2
 
 
+def test_pdf_citation_survives_filled_batch_split() -> None:
+    url = "https://ratsinfo.erlangen.de/getfile.asp?id=1&type=do"
+    quote = "Der Beschluss umfasst 330.000 €."
+    text, pages = mark_pdf_pages(["A" * 8_100, quote, "C" * 100])
+    document = SourceDocument(
+        id="source-1",
+        title="PDF",
+        url=url,
+        kind="pdf",
+        text=text,
+        pages=pages,
+    )
+
+    batches, split = activities._split_documents([document])
+    piece = next(piece for batch in batches for piece in batch if quote in piece.text)
+    summary = ReportSummary(
+        title="Bericht",
+        overview="Übersicht",
+        highlights=[
+            KeyPoint(
+                title="Beschluss",
+                text="Finanzierung",
+                citations=[SourceCitation(url=url, quote=quote, page=2)],
+            )
+        ],
+    )
+
+    cleaned, warnings = validate_summary_sources(summary, [piece])
+
+    assert split
+    assert piece.offset == activities.MODEL_BATCH_CHARACTERS
+    assert len(cleaned.highlights) == 1
+    assert cleaned.highlights[0].citations[0].page == 2
+    assert not warnings
+
+
 @pytest.mark.asyncio
 async def test_summary_request_preserves_roles_and_omits_temperature(
     monkeypatch: pytest.MonkeyPatch,
@@ -340,6 +376,13 @@ async def test_summary_request_preserves_roles_and_omits_temperature(
 
     assert chat.kwargs["reasoning_effort"] == "low"
     assert "temperature" not in chat.kwargs
+    response_format = chat.kwargs["response_format"]
+    assert isinstance(response_format, dict)
+    json_schema = response_format["json_schema"]
+    assert json_schema["name"] == "BatchSummary"
+    assert json_schema["schema"]["properties"]["key_points"]["maxItems"] == 1
+    citation_schema = json_schema["schema"]["$defs"]["BatchCitation"]
+    assert citation_schema["properties"]["quote"]["maxLength"] == 200
     messages = chat.kwargs["messages"]
     assert isinstance(messages, list)
     assert messages[0]["role"] == "system"
