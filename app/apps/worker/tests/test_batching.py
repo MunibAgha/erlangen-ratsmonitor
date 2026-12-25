@@ -1,5 +1,7 @@
+import asyncio
 from types import SimpleNamespace
 
+import httpx2
 import mistralai.workflows as workflows
 import pytest
 from pydantic import ValidationError
@@ -206,7 +208,7 @@ async def test_summarize_documents_runs_sequential_batches(
 
     result = await activities.summarize_documents(input)
 
-    assert calls == [(25_000, "a"), (49_950, "b")]
+    assert calls == [(8_000, "a"), (8_000, "b")]
     assert result.input_tokens == 200
     assert result.output_tokens == 100
     assert result.summary.title == "Block 1"
@@ -218,7 +220,7 @@ async def test_summarize_documents_runs_sequential_batches(
 async def test_summarize_documents_reuses_unused_output_budget(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    required_output = [4_000] * 8 + [500] * 3
+    required_output = [6_000] * 8 + [500] * 3
     calls: list[tuple[int, int]] = []
 
     async def fake_batch(
@@ -245,13 +247,13 @@ async def test_summarize_documents_reuses_unused_output_budget(
 
     assert len(calls) == 11
     assert all(max_tokens >= required for max_tokens, required in calls)
-    assert calls[0][0] == 4_545
-    assert calls[-1][0] == 17_000
-    assert result.output_tokens == 33_500
+    assert calls[0][0] == 8_000
+    assert calls[-1][0] == 1_000
+    assert result.output_tokens == 49_500
 
 
 @pytest.mark.asyncio
-async def test_output_budget_is_reserved_for_later_batches(
+async def test_output_budget_is_not_exceeded(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls: list[int] = []
@@ -267,13 +269,14 @@ async def test_output_budget_is_reserved_for_later_batches(
     monkeypatch.setattr(activities, "_summarize_batch", fake_batch)
     input = SummarizeInput(
         title="Sitzung",
-        documents=[make_document("a", 5_000), make_document("b", 5_000)],
+        documents=[make_document(str(index), 8_000) for index in range(8)],
     )
 
-    result = await activities.summarize_documents(input)
+    with pytest.raises(workflows.WorkflowError) as caught:
+        await activities.summarize_documents(input)
 
-    assert calls == [25_000, 25_000]
-    assert result.output_tokens == 50_000
+    assert "ratsmonitor_output_token_budget_exceeded" in str(caught.value)
+    assert calls == [8_000, 8_000, 8_000, 8_000, 8_000, 8_000, 2_000]
 
 
 @pytest.mark.asyncio
@@ -308,7 +311,11 @@ async def test_truncated_batch_output_has_a_clear_error(
                         message=SimpleNamespace(content="{"),
                     )
                 ],
-                usage=SimpleNamespace(prompt_tokens=10, completion_tokens=20),
+                usage={
+                    "prompt_tokens": 10,
+                    "completion_tokens": 20,
+                    "completion_tokens_details": {"reasoning_tokens": 15},
+                },
             )
 
     monkeypatch.setattr(
@@ -327,6 +334,58 @@ async def test_truncated_batch_output_has_a_clear_error(
     assert "max_tokens=1000" in message
     assert "input_tokens=10" in message
     assert "output_tokens=20" in message
+    assert "reasoning_tokens=15" in message
+
+
+@pytest.mark.asyncio
+async def test_model_request_timeout_has_a_clear_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(activities, "MODEL_REQUEST_TIMEOUT_SECONDS", 0.001)
+
+    class Chat:
+        async def complete_async(self, **kwargs: object) -> object:
+            await asyncio.sleep(1)
+            raise AssertionError("Der Timeout muss den Modellaufruf abbrechen")
+
+    monkeypatch.setattr(
+        activities,
+        "get_mistral_client",
+        lambda: SimpleNamespace(chat=Chat()),
+    )
+
+    with pytest.raises(workflows.WorkflowError) as caught:
+        await activities._summarize_batch(
+            SummarizeInput(title="Sitzung", documents=[]),
+            [make_document("a", 10)],
+            1_000,
+        )
+
+    assert "ratsmonitor_model_request_timeout after 0.001s" in str(caught.value)
+
+
+@pytest.mark.asyncio
+async def test_model_network_error_has_a_clear_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Chat:
+        async def complete_async(self, **kwargs: object) -> object:
+            raise httpx2.ReadError("Verbindung abgebrochen")
+
+    monkeypatch.setattr(
+        activities,
+        "get_mistral_client",
+        lambda: SimpleNamespace(chat=Chat()),
+    )
+
+    with pytest.raises(workflows.WorkflowError) as caught:
+        await activities._summarize_batch(
+            SummarizeInput(title="Sitzung", documents=[]),
+            [make_document("a", 10)],
+            1_000,
+        )
+
+    assert "ratsmonitor_model_network_error: ReadError" in str(caught.value)
 
 
 def test_batch_summary_rejects_excessive_model_output() -> None:

@@ -61,6 +61,8 @@ _ORIGIN = "https://ratsinfo.erlangen.de"
 MODEL_BATCH_CHARACTERS = 8_000
 MODEL_BATCH_OVERHEAD_TOKENS = 5_000
 MIN_BATCH_OUTPUT_TOKENS = 512
+MAX_BATCH_OUTPUT_TOKENS = 8_000
+MODEL_REQUEST_TIMEOUT_SECONDS = 120
 CACHE_ERRORS = (SQLAlchemyError, OSError, RuntimeError, ValueError)
 logger = structlog.get_logger("ratsmonitor")
 _SYSTEM_PROMPT = """Du fasst öffentliche Ratsunterlagen der Stadt Erlangen auf Deutsch zusammen.
@@ -70,6 +72,11 @@ Punkttitel höchstens 120 Zeichen, Punkttext und Ortsbeschreibung höchstens 300
 Jeder inhaltliche Punkt braucht eine exakte Dokument-URL in source_urls oder citations. Belege bevorzugt mit citations: url einschließlich Query-Parametern, quote wörtlich aus dem Dokument und page bei PDFs die aus [PDF-Seite n] erkennbare Seite. Kopiere URLs und Zitate Zeichen für Zeichen. source_urls darf leer bleiben, wenn citations verwendet werden.
 Nenne nur belegte Beträge mit Währung und Jahr, Planungsstand, Orte, Verkehr, Klimaschutz, Beschlüsse und offene Fragen. Fülle amount, significance, street und status nur mit belegten Werten; street ohne Hausnummer. Kennzeichne Unsicheres und erfinde keine Koordinaten oder Orte.
 Gib ausschließlich das vereinbarte strukturierte JSON-Objekt zurück."""
+
+
+def _usage_tokens(value: object, field: str) -> int | None:
+    raw = value.get(field) if isinstance(value, dict) else getattr(value, field, None)
+    return raw if isinstance(raw, int) else None
 
 
 def _title(value: str) -> str:
@@ -411,6 +418,7 @@ async def _summarize_batch(
     documents: list[SourceDocument],
     max_tokens: int,
 ) -> SummaryResult:
+    import httpx2
     from mistralai.extra.utils.response_format import (
         response_format_from_pydantic_model,
     )
@@ -482,17 +490,33 @@ async def _summarize_batch(
     )
     params = request.model_copy(update={"response_format": response_format})
     client = get_mistral_client()
-    response = await client.chat.complete_async(
-        **params.model_dump(by_alias=True, exclude={"stream"})
-    )
-    usage = getattr(response, "usage", None)
-    actual_input = getattr(usage, "prompt_tokens", None) if usage else None
-    actual_output = getattr(usage, "completion_tokens", None) if usage else None
-    if getattr(response.choices[0], "finish_reason", None) == "length":
-        details = getattr(usage, "completion_tokens_details", None) if usage else None
-        reasoning_tokens = (
-            getattr(details, "reasoning_tokens", None) if details else None
+    try:
+        response = await asyncio.wait_for(
+            client.chat.complete_async(
+                **params.model_dump(by_alias=True, exclude={"stream"})
+            ),
+            timeout=MODEL_REQUEST_TIMEOUT_SECONDS,
         )
+    except TimeoutError:
+        raise workflows.WorkflowError(
+            f"ratsmonitor_model_request_timeout after {MODEL_REQUEST_TIMEOUT_SECONDS}s",
+            non_retryable=True,
+        ) from None
+    except httpx2.TransportError as error:
+        raise workflows.WorkflowError(
+            f"ratsmonitor_model_network_error: {type(error).__name__}",
+            non_retryable=True,
+        ) from error
+    usage = getattr(response, "usage", None)
+    actual_input = _usage_tokens(usage, "prompt_tokens")
+    actual_output = _usage_tokens(usage, "completion_tokens")
+    if getattr(response.choices[0], "finish_reason", None) == "length":
+        details = (
+            usage.get("completion_tokens_details")
+            if isinstance(usage, dict)
+            else getattr(usage, "completion_tokens_details", None)
+        )
+        reasoning_tokens = _usage_tokens(details, "reasoning_tokens")
         raise workflows.WorkflowError(
             "ratsmonitor_batch_output_truncated: "
             f"max_tokens={max_tokens}, input_tokens={actual_input}, "
@@ -668,7 +692,7 @@ async def summarize_documents(input: SummarizeInput) -> SummaryResult:
     output_used = 0
     for index, batch in enumerate(batches):
         remaining_output = OUTPUT_TOKEN_BUDGET - output_used
-        max_tokens = remaining_output // (len(batches) - index)
+        max_tokens = min(MAX_BATCH_OUTPUT_TOKENS, remaining_output)
         if max_tokens < MIN_BATCH_OUTPUT_TOKENS:
             raise workflows.WorkflowError(
                 "ratsmonitor_output_token_budget_exceeded", non_retryable=True
