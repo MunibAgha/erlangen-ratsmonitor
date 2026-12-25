@@ -1,0 +1,40 @@
+@import url("https://fonts.googleapis.com/css2?family=Archivo:wght@800;900&family=Source+Sans+3:wght@400;600;700&display=swap");
+@import "tailwindcss";
+
+@theme {
+  --color-ultramarin: #2e4c8c;
+  --color-zinnober: #fa2d1a;
+  --color-alabaster: #fff4e2;
+  --color-darkblue: #1b2b50;
+  --color-himmelblau: #7f9be6;
+  --color-graublau: #545d75;
+  --color-nebelblau: #b8c2d9;
+  --color-hellcreme: #fffbf3;
+  --color-sandgrau: #e6dfd7;
+  --font-archivo: "Archivo", sans-serif;
+  --font-sans: "Source Sans 3", sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    @apply h-full;
+  }
+
+  body {
+    @apply bg-alabaster font-sans text-darkblue antialiased;
+  }
+
+  a,
+  button,
+  input {
+    @apply outline-offset-4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse,
+  .animate-spin {
+    animation: none;
+  }
+}

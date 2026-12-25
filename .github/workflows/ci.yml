@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Build, Tests und Typprüfungen
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.14"
+          enable-cache: true
+          cache-dependency-glob: app/uv.lock
+      - name: Abhängigkeiten installieren
+        run: bun run install-all
+      - name: Build und Nx-Checks
+        run: bun run check
+      - name: API-Typprüfung
+        run: bash tools/uv.sh run --no-sync ty check --project apps/api apps/api/src
+      - name: API-Tests
+        run: bash tools/uv.sh run --no-sync pytest -q apps/api/tests --ignore=apps/api/tests/test_metrics.py
+      - name: Datenbank-Tests
+        run: bash tools/uv.sh run --no-sync pytest -q packages/py/db/tests/test_ratsmonitor_model.py packages/py/db/tests/test_migration_set.py
+      - name: Frontend-Typprüfung
+        run: ./node_modules/.bin/tsc -p apps/web/tsconfig.json
+      - name: Frontend-Tests
+        working-directory: app/apps/web
+        run: bun test --preload ./src/test/setup.js
